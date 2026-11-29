@@ -32,10 +32,10 @@ test("base garden keyboard controls work with reduced motion", async ({ page }) 
   expect(await canvas.getAttribute("data-yarn-x")).not.toBe(beforeYarn);
 });
 
-test("Spring Festival keyboard controls pet, pop firecrackers, and launch a firework", async ({ page }) => {
+test("New Year's Eve keyboard controls pet, pop firecrackers, and launch an Eve firework", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?festival=spring-festival");
-  const canvas = page.locator("canvas[data-weather=spring]");
+  await page.goto("/?festival=new-years-eve");
+  const canvas = page.locator("canvas[data-weather=new-years-eve]");
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute("data-state", "still");
 
@@ -49,8 +49,65 @@ test("Spring Festival keyboard controls pet, pop firecrackers, and launch a fire
   await crackers.press("Space");
   await expect(canvas).toHaveAttribute("data-crackers-popped", "6");
 
-  const firework = page.getByRole("button", { name: "Launch firework" });
+  const firework = page.getByRole("button", { name: "Launch Eve firework" });
   await firework.focus();
   await firework.press("Enter");
   await expect(canvas).toHaveAttribute("data-fireworks", "1");
+});
+
+test("Lunar New Year keyboard controls greet Meiqiu, roll a lucky kumquat, and release a sky lantern", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?festival=spring-festival");
+  const canvas = page.locator("canvas[data-weather=spring]");
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-state", "still");
+
+  const greet = page.getByRole("button", { name: "Greet Meiqiu", exact: true });
+  await greet.focus();
+  await greet.press("Enter");
+  await expect(canvas).toHaveAttribute("data-cat-mode", "happy");
+
+  const beforeKumquat = await canvas.getAttribute("data-yarn-x");
+  const kumquat = page.getByRole("button", { name: "Roll lucky kumquat" });
+  await kumquat.focus();
+  await kumquat.press("Space");
+  await expect(canvas).toHaveAttribute("data-cat-mode", "alert");
+  expect(await canvas.getAttribute("data-yarn-x")).not.toBe(beforeKumquat);
+
+  const lantern = page.getByRole("button", { name: "Release sky lantern" });
+  await lantern.focus();
+  await lantern.press("Enter");
+  await expect(canvas).toHaveAttribute("data-sky-lanterns", "1");
+});
+
+test("Christmas Day activates on Dec 25 in Shanghai and keyboard controls pet Meiqiu, toggle the tree, and spot the sleigh", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // 2026-12-24T16:30Z is 00:30 on Dec 25 in Asia/Shanghai.
+  await page.clock.setFixedTime(new Date("2026-12-24T16:30:00Z"));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-festival", "christmas");
+  const canvas = page.locator("canvas[data-weather=christmas]");
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-state", "still");
+  await expect(canvas).toHaveAttribute("data-christmas-lit", "true");
+
+  const pet = page.getByRole("button", { name: "Pet Meiqiu", exact: true });
+  await pet.focus();
+  await pet.press("Enter");
+  await expect(canvas).toHaveAttribute("data-cat-mode", "happy");
+
+  const tree = page.getByRole("button", { name: "Light Christmas tree" });
+  await tree.focus();
+  await tree.press("Enter");
+  await expect(canvas).toHaveAttribute("data-christmas-lit", "false");
+  await expect(tree).toHaveAttribute("aria-pressed", "false");
+  await tree.press("Space");
+  await expect(canvas).toHaveAttribute("data-christmas-lit", "true");
+  await expect(tree).toHaveAttribute("aria-pressed", "true");
+
+  const sleigh = page.getByRole("button", { name: "Spot the sleigh" });
+  await sleigh.focus();
+  await sleigh.press("Enter");
+  await expect(canvas).toHaveAttribute("data-sleigh", "true");
+  await expect(canvas).toHaveAttribute("data-cat-mode", "alert");
 });

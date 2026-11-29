@@ -28,8 +28,8 @@ describe("bannerScene", () => {
     expect(bannerScene(none)).toBe("cloudy");
   });
 
-  it("shows the Lunar New Year garden on New Year's Eve and the Spring Festival, whatever the weather", () => {
-    expect(bannerScene({ ...none, festival: "new-years-eve", weather: "rain" })).toBe("spring");
+  it("gives New Year's Eve and Lunar New Year their own distinct gardens, whatever the weather", () => {
+    expect(bannerScene({ ...none, festival: "new-years-eve", weather: "rain" })).toBe("new-years-eve");
     expect(bannerScene({ ...none, festival: "spring-festival", weather: "snow" })).toBe("spring");
   });
 
@@ -43,8 +43,21 @@ describe("bannerScene", () => {
     expect(bannerScene({ ...none, picked: "clear", festival: "halloween", weather: "rain" })).toBe("clear");
   });
 
-  it("shows the winter solar terms and New Year's Day before the weather, and lets an explicit scene win", () => {
-    for (const term of ["minor-snow", "major-snow", "winter-solstice", "new-year", "minor-cold", "major-cold"] as const) {
+  it("shows the winter/spring solar terms, Lantern Festival, Qingming, and New Year's Day before the weather, and lets an explicit scene win", () => {
+    for (const term of [
+      "minor-snow",
+      "major-snow",
+      "winter-solstice",
+      "new-year",
+      "minor-cold",
+      "major-cold",
+      "start-of-spring",
+      "rain-water",
+      "lantern",
+      "awakening-of-insects",
+      "qingming",
+      "christmas",
+    ] as const) {
       expect(bannerScene({ ...none, festival: term, weather: "rain" })).toBe(term);
       expect(bannerScene({ ...none, picked: "clear", festival: term, weather: "rain" })).toBe("clear");
     }

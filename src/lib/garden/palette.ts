@@ -26,7 +26,25 @@ export type Key =
   | "cord" | "easel" | "pageFold" | "pageInk"
   | "glacial" | "glacialEdge" | "celadon" | "celadonHi" | "celadonDark"
   | "cape" | "capeDark" | "chestnut" | "chestnutDark" | "chestnutGold" | "magpie" | "twigDark"
-  | "frostCrust" | "hawthorn" | "hawthornDark" | "steamerGold" | "straw" | "strawDark" | "pole" | "cakeEdge";
+  | "frostCrust" | "hawthorn" | "hawthornDark" | "steamerGold" | "straw" | "strawDark" | "pole" | "cakeEdge"
+  | "willowStem" | "willowBud" | "willowHi" | "kiteCoral" | "kiteRib" | "radish" | "rollGold" | "rollShade" | "oxClay" | "oxShade" | "thawDrop"
+  | "dumplingShade"
+  | "lionRed" | "lionFur" | "lionFurEdge" | "kumquat" | "kumquatShade" | "kumquatLeaf" | "kumquatLeafDark" | "kumquatLeafHi"
+  | "mistCloud" | "mistCloudHi" | "mistThread" | "mistDrop" | "dewdrop"
+  | "paperUmbrella" | "paperUmbrellaHi" | "paperUmbrellaDark"
+  | "lotusCape" | "lotusCapeHi" | "lotusCapeDark"
+  | "shootTip" | "shootSheath" | "shootDark" | "apricotPetal" | "apricotHi" | "geeseWing" | "geeseTip"
+  | "lanternAmber" | "lanternCore" | "lanternRib" | "lanternCoral" | "lanternBlush"
+  | "lanternJade" | "lanternJadeDark" | "osmanthus" | "rabbitPaper" | "rabbitEdge"
+  | "peachPetal" | "peachHi" | "orioleGold" | "orioleHi" | "orioleBeak" | "orioleBlack"
+  | "thunderCloud" | "thunderCloudHi" | "thunderRim" | "thunderRimLit" | "thunderCore"
+  | "springShoot" | "springShootDark" | "burrowEarth" | "burrowHi" | "burrowHole"
+  | "ladybug" | "ladybugHi" | "pearSkin" | "pearHi" | "pearShade"
+  | "mugwort" | "mugwortHi" | "mugwortGlaze" | "mugwortDark" | "paulownia" | "paulowniaHi"
+  | "quietCandle" | "quietCandleLit" | "quietFrame" | "quietFrameDark" | "quietPaper"
+  | "cedar" | "cedarDark" | "swallowWing" | "swallowHi" | "swallowThroat" | "qmMist"
+  | "pine" | "pineHi" | "pineDark" | "holly" | "hollyHi"
+  | "starGold" | "reins" | "gingerbread" | "gingerbreadHi" | "frostRim";
 
 export type Palette = Record<Key, string>;
 
@@ -70,6 +88,28 @@ export const PALETTES: Record<"dark" | "light", Palette> = {
     chestnutGold: "#e6b555", magpie: "#2b2b30", twigDark: "#4a4844",
     frostCrust: "#c7dcf7", hawthorn: "#d14949", hawthornDark: "#8f2c2c", steamerGold: "#e6b86a",
     straw: "#c29b56", strawDark: "#9e7e56", pole: "#7a5842", cakeEdge: "#edeae3",
+    willowStem: "#4e9448", willowBud: "#7bc96f", willowHi: "#a8e699",
+    kiteCoral: "#e87a64", kiteRib: "#edeae3", radish: "#e85d56",
+    rollGold: "#ebb85e", rollShade: "#c48e35", oxClay: "#c97a4b", oxShade: "#9c5732", thawDrop: "#88c8f2",
+    dumplingShade: "#c2beb5",
+    lionRed: "#d93829", lionFur: "#edeae3", lionFurEdge: "#c2beb5",
+    kumquat: "#f59e2d", kumquatShade: "#c97318", kumquatLeaf: "#3e9469", kumquatLeafDark: "#286e4b", kumquatLeafHi: "#5ab887",
+    mistCloud: "#252b34", mistCloudHi: "#36404f", mistThread: "#5588c4", mistDrop: "#8cc2f2", dewdrop: "#d6eeff",
+    paperUmbrella: "#6bc2a8", paperUmbrellaHi: "#99dec8", paperUmbrellaDark: "#478c77",
+    lotusCape: "#5eb38a", lotusCapeHi: "#88d6ad", lotusCapeDark: "#3d8262",
+    shootTip: "#78c97e", shootSheath: "#b8935a", shootDark: "#8c6b3e",
+    apricotPetal: "#f4a0ae", apricotHi: "#ffd6de", geeseWing: "#edeae3", geeseTip: "#8cc2f2",
+    lanternAmber: "#f5b841", lanternCore: "#fff4d2", lanternRib: "#b87826", lanternCoral: "#f07285", lanternBlush: "#ffd6df",
+    lanternJade: "#5ab89c", lanternJadeDark: "#387d67", osmanthus: "#f7d774", rabbitPaper: "#edeae3", rabbitEdge: "#c2beb5",
+    peachPetal: "#f47c98", peachHi: "#ffc2d1", orioleGold: "#f5ca46", orioleHi: "#ffe680", orioleBeak: "#f07254", orioleBlack: "#1f1f1e",
+    thunderCloud: "#3a3554", thunderCloudHi: "#5d5385", thunderRim: "#9f8df0", thunderRimLit: "#d8c8ff", thunderCore: "#fff5c0",
+    springShoot: "#62c472", springShootDark: "#3b8548", burrowEarth: "#4a3f34", burrowHi: "#6b5b4a", burrowHole: "#1a1817",
+    ladybug: "#e8564a", ladybugHi: "#ff9e94", pearSkin: "#dce88a", pearHi: "#f7fad2", pearShade: "#9eba52",
+    mugwort: "#45a872", mugwortHi: "#7ce0a3", mugwortGlaze: "#d8f5e3", mugwortDark: "#2c754d", paulownia: "#d8cef0", paulowniaHi: "#efe9fc",
+    quietCandle: "#fff0c2", quietCandleLit: "#fff8db", quietFrame: "#7ba895", quietFrameDark: "#5d8775", quietPaper: "#e4ebe5",
+    cedar: "#c29b6b", cedarDark: "#8f6d45", swallowWing: "#4e658c", swallowHi: "#8db4f0", swallowThroat: "#e87a64", qmMist: "#2d3b52",
+    pine: "#2f8a63", pineHi: "#58b88a", pineDark: "#1e5c42", holly: "#d94848", hollyHi: "#f27474",
+    starGold: "#f5c85c", reins: "#a87c28", gingerbread: "#b8733e", gingerbreadHi: "#d9955b", frostRim: "#c9d9f3",
   },
   light: {
     ...UMBRELLA,
@@ -103,5 +143,27 @@ export const PALETTES: Record<"dark" | "light", Palette> = {
     chestnutGold: "#e3a32a", magpie: "#2b2b30", twigDark: "#6e6b65",
     frostCrust: "#c7dcf7", hawthorn: "#c83e3e", hawthornDark: "#8f2c2c", steamerGold: "#d9a858",
     straw: "#b58d49", strawDark: "#8c6d3f", pole: "#7a5842", cakeEdge: "#eceae4",
+    willowStem: "#3d7f38", willowBud: "#549e4b", willowHi: "#7bc96f",
+    kiteCoral: "#e06952", kiteRib: "#8f8b83", radish: "#d94e47",
+    rollGold: "#e3a32a", rollShade: "#b57e28", oxClay: "#c97a4b", oxShade: "#9c5732", thawDrop: "#6a9ee9",
+    dumplingShade: "#8f8b83",
+    lionRed: "#e0412f", lionFur: "#ffffff", lionFurEdge: "#b9b5ad",
+    kumquat: "#f59e2d", kumquatShade: "#c97318", kumquatLeaf: "#3e9469", kumquatLeafDark: "#286e4b", kumquatLeafHi: "#5ab887",
+    mistCloud: "#dde6f5", mistCloudHi: "#c9d8f0", mistThread: "#6a9ee9", mistDrop: "#6a9ee9", dewdrop: "#ffffff",
+    paperUmbrella: "#52a88f", paperUmbrellaHi: "#85cfb9", paperUmbrellaDark: "#356e5d",
+    lotusCape: "#4ba379", lotusCapeHi: "#6fc29b", lotusCapeDark: "#337355",
+    shootTip: "#4e9e56", shootSheath: "#b8935a", shootDark: "#8c6b3e",
+    apricotPetal: "#e87a90", apricotHi: "#ffd6de", geeseWing: "#3a3936", geeseTip: "#77736c",
+    lanternAmber: "#e09b22", lanternCore: "#efe5cf", lanternRib: "#9e631d", lanternCoral: "#d4556b", lanternBlush: "#f5b8c6",
+    lanternJade: "#3e967c", lanternJadeDark: "#2a6351", osmanthus: "#d9a426", rabbitPaper: "#f4efe2", rabbitEdge: "#d9ceb8",
+    peachPetal: "#e85b7b", peachHi: "#f59db2", orioleGold: "#e0ad1f", orioleHi: "#f5ce4c", orioleBeak: "#d9583b", orioleBlack: "#1f1f1e",
+    thunderCloud: "#c2bcd8", thunderCloudHi: "#dad5ea", thunderRim: "#6e5ad4", thunderRimLit: "#8d7ae0", thunderCore: "#e0ad1f",
+    springShoot: "#3fa352", springShootDark: "#2a6b36", burrowEarth: "#8f7b66", burrowHi: "#ad967e", burrowHole: "#3a342e",
+    ladybug: "#d13f34", ladybugHi: "#f2857a", pearSkin: "#b8cc52", pearHi: "#e6f0a8", pearShade: "#7f9c38",
+    mugwort: "#35915f", mugwortHi: "#62c48a", mugwortGlaze: "#eafaf0", mugwortDark: "#225c3c", paulownia: "#9e8ec4", paulowniaHi: "#c2b5e0",
+    quietCandle: "#e6d8ad", quietCandleLit: "#f5c84c", quietFrame: "#5a7d6e", quietFrameDark: "#415e52", quietPaper: "#e8ece8",
+    cedar: "#a88052", cedarDark: "#735533", swallowWing: "#2b3b59", swallowHi: "#5472a6", swallowThroat: "#d15c45", qmMist: "#c9d8f0",
+    pine: "#267352", pineHi: "#459e75", pineDark: "#194d37", holly: "#c83a3a", hollyHi: "#e66565",
+    starGold: "#e0a82e", reins: "#8f651e", gingerbread: "#a66332", gingerbreadHi: "#c98249", frostRim: "#9bc0f5",
   },
 };

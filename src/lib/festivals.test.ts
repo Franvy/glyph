@@ -16,6 +16,9 @@ describe("festivalDates", () => {
 
   it("places the solar terms and the fixed dates", () => {
     const dates = festivalDates(2026);
+    expect(dates["2026-02-04"]).toBe("start-of-spring");
+    expect(dates["2026-02-18"]).toBe("rain-water");
+    expect(dates["2026-03-05"]).toBe("awakening-of-insects");
     expect(dates["2026-04-05"]).toBe("qingming");
     expect(dates["2026-11-22"]).toBe("minor-snow");
     expect(dates["2026-12-07"]).toBe("major-snow");
@@ -26,6 +29,8 @@ describe("festivalDates", () => {
     expect(dates["2026-05-01"]).toBe("labour-day");
     expect(dates["2026-10-01"]).toBe("national-day");
     expect(dates["2026-10-31"]).toBe("halloween");
+    expect(dates["2026-12-25"]).toBe("christmas");
+    expect(dates["2026-12-24"]).toBeUndefined();
   });
 
   it("finds New Year's Eve when the twelfth lunar month has 29 days", () => {
@@ -71,5 +76,12 @@ describe("festivalOn", () => {
     expect(festivalOn(new Date("2026-10-30T16:00:00Z"))).toBe("halloween");
     expect(festivalOn(new Date("2026-10-31T15:59:59Z"))).toBe("halloween");
     expect(festivalOn(new Date("2026-10-31T16:00:00Z"))).toBeNull();
+  });
+
+  it("enters and leaves Christmas Day (Dec 25 only) at Shanghai midnight", () => {
+    expect(festivalOn(new Date("2026-12-24T15:59:59Z"))).toBeNull();
+    expect(festivalOn(new Date("2026-12-24T16:00:00Z"))).toBe("christmas");
+    expect(festivalOn(new Date("2026-12-25T15:59:59Z"))).toBe("christmas");
+    expect(festivalOn(new Date("2026-12-25T16:00:00Z"))).toBeNull();
   });
 });

@@ -21,6 +21,13 @@ export const SCENES = [
   "new-year",
   "minor-cold",
   "major-cold",
+  "start-of-spring",
+  "new-years-eve",
+  "rain-water",
+  "lantern",
+  "awakening-of-insects",
+  "qingming",
+  "christmas",
 ] as const;
 export type SceneName = (typeof SCENES)[number];
 
@@ -39,6 +46,13 @@ export const SCENE_LABELS: Record<SceneName, string> = {
   "new-year": "New Year's Day",
   "minor-cold": "Minor Cold",
   "major-cold": "Major Cold",
+  "start-of-spring": "Start of Spring",
+  "new-years-eve": "New Year's Eve",
+  "rain-water": "Rain Water",
+  lantern: "Lantern Festival",
+  "awakening-of-insects": "Awakening of Insects",
+  qingming: "Qingming",
+  christmas: "Christmas",
 };
 
 export const nextScene = (s: SceneName): SceneName => SCENES[(SCENES.indexOf(s) + 1) % SCENES.length];
@@ -306,6 +320,7 @@ export function weather(l: Layout, scene: SceneName, night: boolean, t: number, 
     case "fog":
       return { back: [], front: fog(l, t), flash: false };
     case "spring":
+    case "new-years-eve":
       return { back: lanterns(l, night, t), front: [], flash: false };
     default:
       return { back: [], front: [], flash: false };

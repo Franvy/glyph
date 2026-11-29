@@ -5,7 +5,18 @@ type Rule =
   | { solar: [month: number, day: number] }
   /** The day before lunar new year: the last day of month 12, which has 29 or 30 days. */
   | { eve: true }
-  | { term: "qingming" | "minor-snow" | "major-snow" | "winter-solstice" | "minor-cold" | "major-cold" };
+  | {
+      term:
+        | "qingming"
+        | "minor-snow"
+        | "major-snow"
+        | "winter-solstice"
+        | "minor-cold"
+        | "major-cold"
+        | "start-of-spring"
+        | "rain-water"
+        | "awakening-of-insects";
+    };
 
 /**
  * The festivals that get a theme. Order is priority: when two fall on one day, the earlier one wins.
@@ -25,11 +36,15 @@ export const FESTIVALS = [
   { id: "winter-solstice", name: "Winter Solstice", rule: { term: "winter-solstice" } },
   { id: "minor-cold", name: "Minor Cold", rule: { term: "minor-cold" } },
   { id: "major-cold", name: "Major Cold", rule: { term: "major-cold" } },
+  { id: "start-of-spring", name: "Start of Spring", rule: { term: "start-of-spring" } },
+  { id: "rain-water", name: "Rain Water", rule: { term: "rain-water" } },
+  { id: "awakening-of-insects", name: "Awakening of Insects", rule: { term: "awakening-of-insects" } },
   { id: "laba", name: "Laba", rule: { lunar: [12, 8] } },
   { id: "new-year", name: "New Year's Day", rule: { solar: [1, 1] } },
   { id: "labour-day", name: "Labour Day", rule: { solar: [5, 1] } },
   { id: "national-day", name: "National Day", rule: { solar: [10, 1] } },
   { id: "halloween", name: "Halloween", rule: { solar: [10, 31] } },
+  { id: "christmas", name: "Christmas", rule: { solar: [12, 25] } },
 ] as const satisfies readonly { id: string; name: string; rule: Rule }[];
 
 export type FestivalId = (typeof FESTIVALS)[number]["id"];
@@ -56,6 +71,12 @@ function datesFor(rule: Rule, year: number): string[] {
         return [Solar.fromYmd(year, 1, 15).getLunar().getPrevJie().getSolar().toYmd()];
       case "major-cold":
         return [Solar.fromYmd(year, 1, 31).getLunar().getPrevQi().getSolar().toYmd()];
+      case "start-of-spring":
+        return [Solar.fromYmd(year, 2, 15).getLunar().getPrevJie().getSolar().toYmd()];
+      case "rain-water":
+        return [Solar.fromYmd(year, 2, 28).getLunar().getPrevQi().getSolar().toYmd()];
+      case "awakening-of-insects":
+        return [Solar.fromYmd(year, 3, 15).getLunar().getPrevJie().getSolar().toYmd()];
     }
   }
   // A lunar date of year N can land in solar year N or N + 1 (Laba does), so try both lunar years.
