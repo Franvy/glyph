@@ -57,6 +57,13 @@
       "when": 1792736221241,
       "tag": "0007_pale_shinobi_shaw",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795950408320,
+      "tag": "0008_pretty_bloodstorm",
+      "breakpoints": true
     }
   ]
 }

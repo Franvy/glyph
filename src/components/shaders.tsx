@@ -127,19 +127,34 @@ export function BannerShader({ scene: saved = "clear" }: { scene?: SceneName }) 
   return (
     <div className="shader-fade absolute inset-0">
       <FitGarden theme={mood.theme} still={mood.still} scene={scene} windy={windy} />
-      <button
-        type="button"
-        aria-label={`Banner theme: ${SCENE_LABELS[scene]}. Click for the next one (this page only)`}
-        title="For testing: try another banner theme. A reload follows the weather again."
-        // data-live: the label follows the weather, so the layout screenshot masks it.
-        data-live
-        data-cuelume-select
-        // Centred on the soil under the grass line, by the capitals, at every banner size.
-        className="press absolute top-[calc(100%*192/220)] bottom-0 left-[7px] flex items-center text-[11px] leading-[14px] tracking-[0.08em] text-dim hover:text-body max-sm:left-[3px] max-sm:text-[9px] max-sm:leading-[10px] max-sm:tracking-[0.06em]"
-        onClick={() => setPicked(nextScene(scene))}
-      >
-        <span className="[text-box:trim-both_cap_alphabetic]">{SCENE_LABELS[scene].toUpperCase()}</span>
-      </button>
+      <div className="absolute top-[calc(100%*192/220)] bottom-0 left-[7px] flex items-center gap-2 text-[11px] leading-[14px] tracking-[0.08em] text-dim max-sm:left-[3px] max-sm:gap-1.5 max-sm:text-[9px] max-sm:leading-[10px] max-sm:tracking-[0.06em]">
+        <button
+          type="button"
+          aria-label={`Banner theme: ${SCENE_LABELS[scene]}. Click for the next one (this page only)`}
+          title="For testing: try another banner theme. A reload follows the weather again."
+          // data-live: the label follows the weather, so the layout screenshot masks it.
+          data-live
+          data-cuelume-select
+          // Centred on the soil under the grass line, by the capitals, at every banner size.
+          className="press flex h-full items-center text-dim hover:text-body"
+          onClick={() => setPicked(nextScene(scene))}
+        >
+          <span className="[text-box:trim-both_cap_alphabetic]">{SCENE_LABELS[scene].toUpperCase()}</span>
+        </button>
+        {scene === "christmas" && (
+          <>
+            <span aria-hidden className="text-mute [text-box:trim-both_cap_alphabetic]">·</span>
+            <a
+              href="/wish"
+              data-live
+              className="press flex h-full items-center text-[#f5c85c] hover:underline"
+              title="Make a wish under the shared pixel Christmas tree"
+            >
+              <span className="[text-box:trim-both_cap_alphabetic]">WISH TREE ↗</span>
+            </a>
+          </>
+        )}
+      </div>
       <WeatherReadout weather={weather} />
     </div>
   );

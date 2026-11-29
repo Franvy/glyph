@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // The preview build runs like production: without a valid Cloudflare Access token, nothing in admin answers.
 test("the admin page and API refuse a request without Access", async ({ request }) => {
-  for (const path of ["/admin", "/admin/", "/api/admin/content"]) {
+  for (const path of ["/admin", "/admin/", "/api/admin/content", "/api/admin/wishes"]) {
     expect((await request.get(path)).status(), path).toBe(403);
   }
   // Other spellings are either refused or not a route at all: never the editor.

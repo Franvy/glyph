@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /** Site-wide totals: page views, and how many times visitors have petted the footer cat. */
 export const counters = sqliteTable(
@@ -76,5 +76,30 @@ export const duolingoProfiles = sqliteTable(
     check("duolingo_profiles_username_not_empty", sql`length(${t.username}) > 0`),
     check("duolingo_profiles_streak_non_negative", sql`${t.streak} >= 0`),
     check("duolingo_profiles_total_xp_non_negative", sql`${t.totalXp} >= 0`),
+  ],
+);
+
+/** Visitors' wishes on the shared winter wish tree (/wish). */
+export const wishes = sqliteTable(
+  "wishes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    text: text("text").notNull(),
+    author: text("author").notNull().default(""),
+    stamp: text("stamp").notNull().default("star"),
+    stars: integer("stars").notNull().default(0),
+    hidden: integer("hidden").notNull().default(0),
+    ipHash: text("ip_hash").notNull().default(""),
+    createdAt: integer("created_at").notNull(), // ms since the epoch
+  },
+  (t) => [
+    index("wishes_visible_idx").on(t.hidden, t.id),
+    index("wishes_rate_idx").on(t.ipHash, t.createdAt),
+    check("wishes_text_len", sql`length(${t.text}) >= 1 AND length(${t.text}) <= 60`),
+    check("wishes_author_len", sql`length(${t.author}) <= 16`),
+    check("wishes_stamp_known", sql`${t.stamp} IN ('cat', 'star', 'fish', 'bell')`),
+    check("wishes_stars_non_negative", sql`${t.stars} >= 0`),
+    check("wishes_hidden_bool", sql`${t.hidden} IN (0, 1)`),
+    check("wishes_created_at_positive", sql`${t.createdAt} > 0`),
   ],
 );

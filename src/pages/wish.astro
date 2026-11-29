@@ -1,0 +1,2397 @@
+---
+import { z } from "astro/zod";
+import { env } from "cloudflare:workers";
+import Base from "@/layouts/base.astro";
+import { getWishBoard } from "@/lib/wishes";
+
+export const prerender = false; // reads D1 on demand so shared wishes and ?w= deep links are live
+
+const focusParsed = z.coerce.number().int().positive().safeParse(Astro.url.searchParams.get("w") || undefined);
+const focusId = focusParsed.success ? focusParsed.data : undefined;
+const initialBoard = await getWishBoard(env.DB, { limit: 36, focusId });
+
+const focused = initialBoard.focused;
+const padId = (n: number) => String(n).padStart(4, "0");
+
+const pageTitle = focused
+  ? `Wish #${padId(focused.id)} · 煤球的圣诞许愿树 · Franvy`
+  : "冬日许愿树 · 煤球的花园 · Franvy";
+
+const pageDescription = focused
+  ? `「${focused.text}」${focused.author ? ` — ${focused.author}` : ""} · 在煤球的像素圣诞树下一起点亮心愿。`
+  : "打开同一棵像素圣诞树，寄出一盏属于你的冬夜孔明灯，点亮彼此的心愿。";
+
+const initialJson = JSON.stringify({
+  board: initialBoard,
+  focusId: focusId ?? null,
+}).replace(/</g, "\\u003c");
+---
+
+<Base title={pageTitle} description={pageDescription} image="/wish-og.png">
+  <div class="wish-page" id="wish-root">
+    <main class="wish-stage">
+      <article class="poster" id="poster-card" aria-label="煤球的花园 · 共创圣诞许愿树">
+        <header class="poster-head">
+          <div class="eyebrow-row">
+            <a href="/" class="eyebrow-home" title="Back to franvy.cc">FRANVY / 煤球的花园</a>
+            <span class="status-readout" id="status-readout">
+              05 / 12 · #{padId(initialBoard.total)}
+            </span>
+          </div>
+        </header>
+
+        <div class="scene-wrap">
+          <canvas id="garden-canvas" width="660" height="744"></canvas>
+          <div class="sr-only">
+            <button type="button" id="kb-ornament">Light next Christmas ornament</button>
+            <button type="button" id="kb-pet">Pet Meiqiu</button>
+            <button type="button" id="kb-sleigh">Spot the starlight sleigh</button>
+            <button type="button" id="kb-lantern">Pick a wish lantern in the sky</button>
+          </div>
+        </div>
+
+        <footer class="poster-foot">
+          <span class="foot-left" id="foot-left">小小的花园，住着一只戴圣诞帽的煤球。</span>
+          <span class="foot-right" id="foot-right">WINTER WISH · #{padId(initialBoard.total)}</span>
+        </footer>
+      </article>
+
+      <!-- Tactile pixel wish slip card: opens when reading a lantern/slip, visiting ?w=, or sending a wish -->
+      <section class="wish-slip-card" id="wish-slip-card" hidden aria-live="polite" aria-label="心愿签条">
+        <div class="slip-top">
+          <div class="slip-meta">
+            <span class="slip-seal" id="card-seal" aria-hidden="true"></span>
+            <span class="slip-id" id="card-id">#0001</span>
+            <span class="slip-sep" aria-hidden="true">·</span>
+            <span class="slip-author" id="card-author">夜行旅人</span>
+            <span class="slip-time" id="card-time"></span>
+          </div>
+          <div class="slip-nav">
+            <button type="button" class="mini-btn" id="card-prev-btn" aria-label="上一盏心愿灯" title="上一盏">‹</button>
+            <button type="button" class="mini-btn" id="card-next-btn" aria-label="下一盏心愿灯" title="下一盏">›</button>
+            <button type="button" class="mini-btn" id="card-close-btn" aria-label="收起心愿签条" title="收起">×</button>
+          </div>
+        </div>
+
+        <p class="slip-quote" id="card-text"></p>
+
+        <div class="slip-actions">
+          <button type="button" class="mono-btn" id="card-star-btn" data-gold="true">
+            <span aria-hidden="true">✦</span>
+            <span id="card-star-label">暖一下</span>
+            <span id="card-star-count">0</span>
+          </button>
+          <button type="button" class="mono-btn" id="card-share-btn">复制专属链接</button>
+          <button type="button" class="mono-btn" id="card-export-btn">生成纪念卡</button>
+        </div>
+      </section>
+
+      <section class="editorial-controls" aria-label="许愿与互动面板">
+        <form class="composer-box" id="wish-form" novalidate>
+          <div class="composer-meta-row">
+            <div class="seal-group" role="radiogroup" aria-label="选择心愿火漆印章">
+              <button type="button" role="radio" aria-checked="false" class="seal-btn" data-stamp="cat" title="黑猫煤球印">
+                <span class="seal-icon" data-seal-slot="cat" aria-hidden="true"></span>
+                <span>煤球</span>
+              </button>
+              <button type="button" role="radio" aria-checked="true" class="seal-btn" data-stamp="star" data-active="true" title="伯利恒星芒印">
+                <span class="seal-icon" data-seal-slot="star" aria-hidden="true"></span>
+                <span>星芒</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" class="seal-btn" data-stamp="fish" title="黄金小鱼干印">
+                <span class="seal-icon" data-seal-slot="fish" aria-hidden="true"></span>
+                <span>小鱼干</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" class="seal-btn" data-stamp="bell" title="冬青铜铃印">
+                <span class="seal-icon" data-seal-slot="bell" aria-hidden="true"></span>
+                <span>铜铃</span>
+              </button>
+            </div>
+
+            <input
+              id="wish-author"
+              class="author-input"
+              type="text"
+              maxlength="16"
+              autocomplete="off"
+              aria-label="署名（选填）"
+              placeholder="署名（选填）"
+            />
+          </div>
+
+          <div class="wish-bar">
+            <div class="wish-input-wrap">
+              <input
+                id="wish-input"
+                class="wish-input"
+                type="text"
+                maxlength="60"
+                autocomplete="off"
+                aria-label="写下冬日心愿"
+                placeholder="写下一句冬日心愿，寄往大家的夜空…"
+              />
+              <span class="char-count" id="wish-char-count">0/60</span>
+            </div>
+            <button type="submit" class="mono-btn" id="wish-submit" data-primary="true">寄出心愿</button>
+          </div>
+
+          <p class="composer-feedback" id="wish-feedback" role="status" hidden></p>
+        </form>
+
+        <div class="btn-group">
+          <button type="button" class="mono-btn" id="btn-pick-wish" data-gold="true">捞一盏灯</button>
+          <button type="button" class="mono-btn" id="btn-bloom" data-primary="true">点亮</button>
+          <button type="button" class="mono-btn" id="btn-meteor">流星</button>
+          <button type="button" class="mono-btn" id="btn-sleigh">驯鹿</button>
+          <button type="button" class="mono-btn" id="btn-theme">白昼</button>
+          <button type="button" class="mono-btn" id="btn-sound">音 ON</button>
+          <button type="button" class="mono-btn" id="btn-pure">纯净</button>
+          <button type="button" class="mono-btn" id="btn-export">存图</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script is:inline id="wish-initial-data" type="application/json" set:html={initialJson} />
+
+  <script>
+    import {
+      CELL,
+      CONSTELLATION_STARS,
+      FIR_TIERS,
+      GIFT_SPECS,
+      ORNAMENT_SPECS,
+      PALETTES,
+      WISH_SLIP_SPECS,
+      createLayout,
+      renderGardenFrame,
+    } from "@/lib/wish-scene";
+    import type { PublicWish, WishBoard, WishStamp } from "@/lib/wishes";
+
+    // 11x11 crisp pixel wax seals (matching Meiqiu's 3px pixel palette)
+    const SEAL_GRIDS: Record<WishStamp, { rows: string[]; palette: Record<string, string>; label: string }> = {
+      cat: {
+        label: "煤球印",
+        palette: { "#": "#3c3b42", e: "#f5f2eb", p: "#f4a0ae", g: "#f5c85c" },
+        rows: [
+          "..#.....#..",
+          ".###...###.",
+          ".#########.",
+          "###########",
+          "##e#####e##",
+          "##e#####e##",
+          "#pp#####pp#",
+          ".#########.",
+          "..#######..",
+          "...g...g...",
+          "...........",
+        ],
+      },
+      star: {
+        label: "星芒印",
+        palette: { g: "#f5c85c", f: "#fff4cc", w: "#ffffff", r: "#c89632" },
+        rows: [
+          ".....g.....",
+          ".....f.....",
+          "..r..f..r..",
+          "...gfffg...",
+          "..gffwffg..",
+          "gffffwffffg",
+          "..gffwffg..",
+          "...gfffg...",
+          "..r..f..r..",
+          ".....f.....",
+          ".....g.....",
+        ],
+      },
+      fish: {
+        label: "小鱼干",
+        palette: { g: "#f5c85c", f: "#fff4cc", s: "#c89632", r: "#e05246", e: "#1f1d1a" },
+        rows: [
+          "...........",
+          "....gggg...",
+          "..ggffffg..",
+          ".gfeffffgr.",
+          "ggffffffrr.",
+          ".ggsgggggr.",
+          "..gggggg...",
+          "....ss.....",
+          "...........",
+          "...........",
+          "...........",
+        ],
+      },
+      bell: {
+        label: "冬青铃",
+        palette: { r: "#f46d61", d: "#e05246", g: "#f5c85c", f: "#fff4cc", s: "#c89632" },
+        rows: [
+          "..rr...rr..",
+          ".rdrr.rrdr.",
+          "...ggggg...",
+          "..ggfffgg..",
+          "..gfffffg..",
+          ".ggfffffgg.",
+          ".ggggsgggg.",
+          "ggggggggggg",
+          "....sss....",
+          ".....f.....",
+          "...........",
+        ],
+      },
+    };
+
+    function renderSealSvg(stamp: WishStamp, sizePx = 18): string {
+      const spec = SEAL_GRIDS[stamp] || SEAL_GRIDS.star;
+      const paths: Record<string, string[]> = {};
+      spec.rows.forEach((row, y) => {
+        [...row].forEach((ch, x) => {
+          if (ch !== "." && spec.palette[ch]) {
+            (paths[ch] ??= []).push(`M${x} ${y}h1v1h-1z`);
+          }
+        });
+      });
+      const body = Object.entries(paths)
+        .map(([ch, d]) => `<path fill="${spec.palette[ch]}" d="${d.join("")}"/>`)
+        .join("");
+      return `<svg viewBox="0 0 11 11" width="${sizePx}" height="${sizePx}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+    }
+
+    function paintSealOnCanvas(ctx: CanvasRenderingContext2D, stamp: WishStamp, ox: number, oy: number, cellPx: number) {
+      const spec = SEAL_GRIDS[stamp] || SEAL_GRIDS.star;
+      spec.rows.forEach((row, y) => {
+        [...row].forEach((ch, x) => {
+          const fill = spec.palette[ch];
+          if (fill) {
+            ctx.fillStyle = fill;
+            ctx.fillRect(Math.round(ox + x * cellPx), Math.round(oy + y * cellPx), Math.ceil(cellPx), Math.ceil(cellPx));
+          }
+        });
+      });
+    }
+
+    // Populate seal buttons SVGs
+    document.querySelectorAll<HTMLElement>("[data-seal-slot]").forEach((el) => {
+      const st = (el.dataset.sealSlot as WishStamp) || "star";
+      el.innerHTML = renderSealSvg(st, 15);
+    });
+
+    // Audio synthesizer (Web Audio API, respects site-wide sound setting)
+    let audioCtx: AudioContext | null = null;
+    let masterOut: GainNode | null = null;
+    let noiseBuf: AudioBuffer | null = null;
+
+    function getAudio(): AudioContext | null {
+      if (document.documentElement.dataset.sound === "off" || typeof AudioContext === "undefined") return null;
+      if (!audioCtx) {
+        audioCtx = new AudioContext();
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.ratio.value = 6;
+        masterOut = audioCtx.createGain();
+        masterOut.gain.value = 0.56;
+        masterOut.connect(comp).connect(audioCtx.destination);
+        noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+        const ch = noiseBuf.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === "suspended") void audioCtx.resume();
+      return audioCtx;
+    }
+
+    function connectPan(c: AudioContext, node: AudioNode, pan = 0) {
+      if (!masterOut) return;
+      if (typeof c.createStereoPanner === "function") {
+        const p = c.createStereoPanner();
+        p.pan.value = Math.max(-0.9, Math.min(0.9, pan));
+        node.connect(p).connect(masterOut);
+      } else {
+        node.connect(masterOut);
+      }
+    }
+
+    function playTone(
+      c: AudioContext,
+      o: {
+        at: number;
+        pan?: number;
+        type?: OscillatorType;
+        from: number;
+        to?: number;
+        glide?: number;
+        peak: number;
+        attack: number;
+        hold?: number;
+        decay: number;
+      },
+    ) {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = o.type || "sine";
+      osc.frequency.setValueAtTime(o.from, o.at);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, o.at + (o.glide || o.decay));
+      g.gain.setValueAtTime(0.0001, o.at);
+      g.gain.linearRampToValueAtTime(o.peak, o.at + o.attack);
+      const releaseStart = o.at + o.attack + (o.hold || 0);
+      if (o.hold) g.gain.setValueAtTime(o.peak, releaseStart);
+      g.gain.exponentialRampToValueAtTime(0.0001, releaseStart + o.decay);
+      osc.connect(g);
+      connectPan(c, g, o.pan || 0);
+      osc.start(o.at);
+      osc.stop(releaseStart + o.decay + 0.02);
+    }
+
+    function playHiss(
+      c: AudioContext,
+      o: {
+        at: number;
+        pan?: number;
+        filter?: BiquadFilterType;
+        freq: number;
+        to?: number;
+        q?: number;
+        peak: number;
+        attack: number;
+        decay: number;
+      },
+    ) {
+      if (!noiseBuf) return;
+      const src = c.createBufferSource();
+      const flt = c.createBiquadFilter();
+      const g = c.createGain();
+      src.buffer = noiseBuf;
+      flt.type = o.filter || "bandpass";
+      flt.frequency.setValueAtTime(o.freq, o.at);
+      if (o.to) flt.frequency.exponentialRampToValueAtTime(o.to, o.at + o.decay);
+      if (o.q) flt.Q.value = o.q;
+      g.gain.setValueAtTime(0.0001, o.at);
+      g.gain.linearRampToValueAtTime(o.peak, o.at + o.attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, o.at + o.attack + o.decay);
+      src.connect(flt).connect(g);
+      connectPan(c, g, o.pan || 0);
+      src.start(o.at);
+      src.stop(o.at + o.attack + o.decay + 0.02);
+    }
+
+    function celestaNote(freq: number, pan = 0, delay = 0, gainMul = 1) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime + delay;
+      playTone(c, { at, pan, type: "sine", from: freq, peak: 0.085 * gainMul, attack: 0.004, decay: 0.55 });
+      playTone(c, { at, pan, type: "triangle", from: freq * 2, peak: 0.028 * gainMul, attack: 0.002, decay: 0.22 });
+      playTone(c, { at, pan, type: "sine", from: freq * 3, peak: 0.01 * gainMul, attack: 0.002, decay: 0.1 });
+    }
+
+    function grandBloomChord() {
+      [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98, 2093.0].forEach((n, idx) => {
+        celestaNote(n, -0.45 + idx * 0.13, idx * 0.065, 1.05);
+      });
+    }
+
+    function robinChirpSound(pan: number) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playTone(c, { at, pan, type: "sine", from: 2100, to: 2950, glide: 0.065, peak: 0.075, attack: 0.004, decay: 0.09 });
+      playTone(c, { at: at + 0.09, pan, type: "sine", from: 2450, to: 3320, glide: 0.075, peak: 0.07, attack: 0.004, decay: 0.12 });
+      playTone(c, { at: at + 0.19, pan, type: "sine", from: 2800, to: 2200, glide: 0.06, peak: 0.05, attack: 0.004, decay: 0.1 });
+    }
+
+    function constellationSound() {
+      [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0].forEach((f, i) => {
+        celestaNote(f, -0.6 + i * 0.12, i * 0.055, 0.62);
+      });
+    }
+
+    function meteorWhooshSound(pan: number) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playHiss(c, { at, pan, filter: "bandpass", freq: 3400, to: 900, q: 1.8, peak: 0.045, attack: 0.01, decay: 0.32 });
+      celestaNote(1760, pan, 0.02, 0.52);
+      celestaNote(2349.32, pan + 0.15, 0.09, 0.45);
+    }
+
+    let lastAuroraNoteMs = 0;
+    const HARP_NOTES = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 2349.32, 2637.02];
+    function auroraHarpSound(xNorm: number) {
+      const now = performance.now();
+      if (now - lastAuroraNoteMs < 110) return;
+      lastAuroraNoteMs = now;
+      const idx = Math.min(HARP_NOTES.length - 1, Math.max(0, Math.floor(xNorm * HARP_NOTES.length)));
+      celestaNote(HARP_NOTES[idx]!, xNorm * 2 - 1, 0, 0.36);
+    }
+
+    function snowmanBounceSound(pan: number) {
+      celestaNote(659.25, pan, 0, 0.7);
+      celestaNote(880.0, pan, 0.06, 0.75);
+      celestaNote(1318.51, pan, 0.12, 0.65);
+    }
+
+    function petMeiqiuSound(pan: number, excited = false) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playTone(c, { at, pan, from: 620, to: excited ? 1240 : 990, glide: 0.08, peak: 0.08, attack: 0.006, decay: 0.14 });
+      playTone(c, { at: at + 0.05, pan, from: 1568, peak: 0.035, attack: 0.003, decay: 0.22 });
+      playTone(c, { at: at + 0.11, pan, from: excited ? 2637 : 2093, peak: 0.028, attack: 0.003, decay: 0.26 });
+    }
+
+    function yarnRollSound(pan: number) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playTone(c, { at, pan, from: 125, to: 72, peak: 0.065, attack: 0.004, decay: 0.09 });
+      let t = 0.05;
+      for (let i = 0; i < 5; i++) {
+        playHiss(c, { at: at + t, pan, filter: "lowpass", freq: 440, peak: 0.05 * (1 - i / 6), attack: 0.005, decay: 0.045 });
+        t += 0.07 + i * 0.025;
+      }
+    }
+
+    function boughRustleSound(pan: number) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playHiss(c, { at, pan, filter: "bandpass", freq: 2100, to: 1200, q: 1.1, peak: 0.042, attack: 0.01, decay: 0.18 });
+      celestaNote(1760, pan, 0.03, 0.35);
+    }
+
+    function lampSwitchSound(pan: number) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playHiss(c, { at, pan, filter: "bandpass", freq: 2400, q: 3, peak: 0.05, attack: 0.001, decay: 0.012 });
+      playHiss(c, { at: at + 0.028, pan, filter: "bandpass", freq: 1500, q: 3, peak: 0.03, attack: 0.001, decay: 0.016 });
+    }
+
+    function lanternLaunchSound(pan: number) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playHiss(c, { at, pan, filter: "bandpass", freq: 2400, q: 0.8, peak: 0.036, attack: 0.02, decay: 0.18 });
+      celestaNote(880, pan, 0.04, 0.65);
+      celestaNote(1318.51, pan, 0.13, 0.55);
+    }
+
+    function sleighBellSound() {
+      const c = getAudio();
+      if (!c) return;
+      [0, 0.13, 0.26, 0.39, 0.52, 0.65].forEach((dt, idx) => {
+        const pan = 0.6 - idx * 0.22;
+        celestaNote(idx % 2 === 0 ? 2637 : 2349, pan, dt, 0.4);
+      });
+    }
+
+    function fireworkSound(pan: number, rise = 0.42) {
+      const c = getAudio();
+      if (!c) return;
+      const at = c.currentTime;
+      playTone(c, { at, pan, from: 700, to: 1850, glide: rise, peak: 0.022, attack: 0.03, hold: Math.max(0, rise - 0.05), decay: 0.05 });
+      const boomAt = at + rise;
+      playHiss(c, { at: boomAt, pan, filter: "lowpass", freq: 1100, to: 140, peak: 0.16, attack: 0.003, decay: 0.65 });
+      playTone(c, { at: boomAt, pan, from: 95, to: 42, peak: 0.11, attack: 0.003, decay: 0.34 });
+      for (let i = 0; i < 6; i++) {
+        playHiss(c, {
+          at: boomAt + 0.18 + Math.random() * 0.55,
+          pan: pan + (Math.random() - 0.5) * 0.35,
+          filter: "bandpass",
+          freq: 3000 + Math.random() * 2600,
+          q: 3,
+          peak: 0.026,
+          attack: 0.001,
+          decay: 0.014,
+        });
+      }
+    }
+
+    // Parse SSR bootstrap payload
+    const rawBootstrap = document.getElementById("wish-initial-data")?.textContent || '{"board":{"total":0,"wishes":[],"focused":null},"focusId":null}';
+    const bootstrap = JSON.parse(rawBootstrap) as { board: WishBoard; focusId: number | null };
+
+    const AMBIENT_WISHES: PublicWish[] = [
+      { id: -1, text: "愿冬夜常暖，煤球每天都有小鱼干。", author: "煤球的花园", stamp: "fish", stars: 5, createdAt: 0 },
+      { id: -2, text: "愿新岁平安喜乐，心里永远亮着一盏小灯。", author: "夜行旅人", stamp: "star", stars: 3, createdAt: 0 },
+      { id: -3, text: "初雪落满屋檐时，想见的人恰好在身边。", author: "夜行旅人", stamp: "bell", stars: 2, createdAt: 0 },
+      { id: -4, text: "祝看到这棵圣诞树的你，今晚做个好梦。", author: "Franvy", stamp: "cat", stars: 6, createdAt: 0 },
+    ];
+
+    let wishPool: PublicWish[] = [...bootstrap.board.wishes];
+    if (bootstrap.board.focused && !wishPool.some((w) => w.id === bootstrap.board.focused!.id)) {
+      wishPool.unshift(bootstrap.board.focused);
+    }
+
+    const STARRED_KEY = "glyph:starred-wishes";
+    const AUTHOR_KEY = "glyph:wish-author";
+    function loadStarredSet(): Set<number> {
+      try {
+        const arr = JSON.parse(localStorage.getItem(STARRED_KEY) || "[]") as number[];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch {
+        return new Set();
+      }
+    }
+    const starredIds = loadStarredSet();
+    function saveStarredSet() {
+      try {
+        localStorage.setItem(STARRED_KEY, JSON.stringify([...starredIds].slice(-300)));
+      } catch {
+        // ignore private browsing quota errors
+      }
+    }
+
+    const layout = createLayout(220, 248);
+    const TOTAL = ORNAMENT_SPECS.length;
+    const canvas = document.getElementById("garden-canvas") as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d", { alpha: false })!;
+    canvas.width = layout.w * CELL;
+    canvas.height = layout.h * CELL;
+    ctx.imageSmoothingEnabled = false;
+
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    interface SkyLanternItem {
+      wishId: number;
+      x: number;
+      y: number;
+      vy: number;
+      seed: number;
+      size: "sm" | "md" | "lg";
+      selected?: boolean;
+      wish: PublicWish;
+    }
+
+    function lanternSizeFor(w: PublicWish): "sm" | "md" | "lg" {
+      if (w.stars >= 5) return "lg";
+      if (w.stars >= 1) return "md";
+      return w.id % 3 === 0 ? "md" : "sm";
+    }
+
+    function buildInitialLanterns(): SkyLanternItem[] {
+      const source = wishPool.length > 0 ? wishPool.slice(0, 10) : AMBIENT_WISHES;
+      const slots: Array<[number, number]> = [
+        [26, 64],
+        [126, 78],
+        [168, 112],
+        [46, 110],
+        [102, 52],
+        [188, 72],
+        [18, 134],
+        [144, 128],
+        [112, 98],
+        [196, 122],
+      ];
+      return source.map((w, idx) => {
+        const [sx, sy] = slots[idx % slots.length]!;
+        const sz = idx === 0 && w.id > 0 ? "lg" : lanternSizeFor(w);
+        return {
+          wishId: w.id,
+          x: sx,
+          y: sy,
+          vy: sz === "lg" ? 1.9 : sz === "md" ? 1.5 : 1.15,
+          seed: idx * 1.37 + 0.9,
+          size: sz,
+          selected: bootstrap.focusId !== null && w.id === bootstrap.focusId,
+          wish: w,
+        };
+      });
+    }
+
+    // Initial lit ornaments scale gently with community wishes (min 5 lit, 12/12 full bloom once community reaches 12+ wishes!)
+    function initialLitArray(totalWishes: number): boolean[] {
+      const target = Math.min(TOTAL, Math.max(5, 4 + totalWishes));
+      const baseOrder = [0, 3, 4, 7, 10, 1, 6, 9, 2, 5, 8, 11];
+      const arr = new Array(TOTAL).fill(false) as boolean[];
+      for (let i = 0; i < target; i++) arr[baseOrder[i]!] = true;
+      return arr;
+    }
+
+    const startNight = document.documentElement.dataset.theme !== "light";
+
+    const state = {
+      night: startNight,
+      still: reducedMotionQuery.matches,
+      time: 0,
+      wishTotal: bootstrap.board.total,
+      selectedWish: (bootstrap.board.focused ?? null) as PublicWish | null,
+      previewWishText: "",
+      litOrnaments: initialLitArray(bootstrap.board.total),
+      tierSway: new Array(FIR_TIERS.length).fill(0) as number[],
+      tierVel: new Array(FIR_TIERS.length).fill(0) as number[],
+      giftsOpen: [false, false, false, false],
+      stockingLit: bootstrap.board.total >= 12,
+      houseWarm: true,
+      streetlampOn: true,
+      postboxOpenUntil: 0,
+      snowmanHat: 0,
+      snowmanJump: 0,
+      snowmanVelY: 0,
+      robinHopUntil: 0,
+      wreathRingUntil: 0,
+      towerLit: true,
+      constellationGlow: bootstrap.board.total >= 12 ? 0.65 : 0,
+      auroraPlucks: [] as Array<{ x: number; strength: number }>,
+      milkWarmUntil: 0,
+      auroraBoost: 0,
+      ripples: [] as Array<{ x: number; y: number; r: number; maxR: number }>,
+      wishLanterns: buildInitialLanterns(),
+      flyingLetters: [] as Array<{
+        x: number;
+        y: number;
+        tx: number;
+        ty: number;
+        progress: number;
+        wish: PublicWish;
+        selectOnArrive: boolean;
+      }>,
+      meteors: [] as Array<{ x: number; y: number; vx: number; vy: number; len: number; life: number }>,
+      nextMeteorAt: 3.6,
+      smokeHearts: [] as Array<{ x: number; y: number; vy: number; life: number; pink: boolean }>,
+      skyDrops: [] as Array<{ x: number; y: number; vy: number; seed: number; color: string }>,
+      fireworks: [] as Array<{ x: number; y: number; born: number; color: string }>,
+      trails: [] as Array<{ x: number; y: number; toY: number; vy: number; color: string }>,
+      sleigh: null as { x: number; y: number } | null,
+      sleighStart: -99,
+      sleighDropped: false,
+      sparks: [] as Array<{ x: number; y: number; vx: number; vy: number; life: number; key: string; cross: boolean }>,
+      snowFlakesExtra: [] as Array<{ x: number; y: number; vy: number; drift: number }>,
+      yarn: { x: 129, vx: 0 },
+      cat: {
+        x: 138,
+        targetX: 138,
+        dir: -1,
+        pose: "idle",
+        petUntil: 0,
+        petCombo: 0,
+        lastPetTime: -10,
+        jumpY: 0,
+        jumpVel: 0,
+        alertUntil: 0,
+        sleepUntil: 0,
+        wanderCooldown: 2.6,
+      },
+      prints: [130, 138, 146],
+      hoveredWish: -1,
+    };
+
+    reducedMotionQuery.addEventListener("change", (e) => {
+      state.still = e.matches;
+    });
+
+    // UI Elements
+    const elStatus = document.getElementById("status-readout")!;
+    const elFootLeft = document.getElementById("foot-left")!;
+    const elFootRight = document.getElementById("foot-right")!;
+    const btnBloom = document.getElementById("btn-bloom")!;
+    const btnTheme = document.getElementById("btn-theme")!;
+    const btnSound = document.getElementById("btn-sound")!;
+
+    const elCard = document.getElementById("wish-slip-card")!;
+    const elCardSeal = document.getElementById("card-seal")!;
+    const elCardId = document.getElementById("card-id")!;
+    const elCardAuthor = document.getElementById("card-author")!;
+    const elCardTime = document.getElementById("card-time")!;
+    const elCardText = document.getElementById("card-text")!;
+    const elCardStarBtn = document.getElementById("card-star-btn") as HTMLButtonElement;
+    const elCardStarLabel = document.getElementById("card-star-label")!;
+    const elCardStarCount = document.getElementById("card-star-count")!;
+    const elCardShareBtn = document.getElementById("card-share-btn") as HTMLButtonElement;
+    const elCardExportBtn = document.getElementById("card-export-btn") as HTMLButtonElement;
+
+    const wishForm = document.getElementById("wish-form") as HTMLFormElement;
+    const wishInput = document.getElementById("wish-input") as HTMLInputElement;
+    const authorInput = document.getElementById("wish-author") as HTMLInputElement;
+    const charCount = document.getElementById("wish-char-count")!;
+    const wishFeedback = document.getElementById("wish-feedback")!;
+    const wishSubmit = document.getElementById("wish-submit") as HTMLButtonElement;
+
+    let currentStamp: WishStamp = "star";
+
+    // Restore saved nickname if any
+    try {
+      const savedName = localStorage.getItem(AUTHOR_KEY);
+      if (savedName) authorInput.value = savedName;
+    } catch {
+      // ignore
+    }
+
+    // Seal picker interaction
+    const sealBtns = document.querySelectorAll<HTMLButtonElement>(".seal-btn");
+    sealBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = (btn.dataset.stamp as WishStamp) || "star";
+        currentStamp = picked;
+        sealBtns.forEach((b) => {
+          const active = b.dataset.stamp === picked;
+          b.dataset.active = active ? "true" : "false";
+          b.setAttribute("aria-checked", String(active));
+        });
+        celestaNote(picked === "cat" ? 880 : picked === "star" ? 1046.5 : picked === "fish" ? 1174.66 : 1318.51, 0, 0, 0.45);
+      });
+    });
+
+    wishInput.addEventListener("input", () => {
+      const len = [...wishInput.value].length;
+      charCount.textContent = `${len}/60`;
+      if (!wishFeedback.hidden) wishFeedback.hidden = true;
+    });
+
+    function showFeedback(msg: string, isError = false) {
+      wishFeedback.textContent = msg;
+      wishFeedback.dataset.error = isError ? "true" : "false";
+      wishFeedback.hidden = false;
+    }
+
+    const pad4 = (n: number) => String(Math.max(0, n)).padStart(4, "0");
+
+    function formatRelativeTime(ms: number): string {
+      if (!ms) return "常驻星灯";
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 60) return "刚刚";
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
+      const d = new Date(ms);
+      return `${d.getMonth() + 1}/${d.getDate()}`;
+    }
+
+    function boughWishAt(idx: number): PublicWish {
+      const source = wishPool.length > 0 ? wishPool : AMBIENT_WISHES;
+      return source[idx % source.length]!;
+    }
+
+    function syncSelectedLanternFlag() {
+      const selId = state.selectedWish?.id ?? null;
+      for (const wl of state.wishLanterns) {
+        wl.selected = selId !== null && wl.wishId === selId;
+      }
+    }
+
+    function renderWishCard() {
+      const w = state.selectedWish;
+      syncSelectedLanternFlag();
+      if (!w) {
+        elCard.hidden = true;
+        return;
+      }
+      elCard.hidden = false;
+      elCardSeal.innerHTML = renderSealSvg(w.stamp, 20);
+      elCardId.textContent = w.id > 0 ? `#${pad4(w.id)}` : "GARDEN";
+      elCardAuthor.textContent = w.author || "夜行旅人";
+      elCardTime.textContent = formatRelativeTime(w.createdAt);
+      elCardText.textContent = `「${w.text}」`;
+
+      const isAmbient = w.id <= 0;
+      const alreadyStarred = !isAmbient && starredIds.has(w.id);
+      elCardStarBtn.disabled = isAmbient || alreadyStarred;
+      elCardStarLabel.textContent = alreadyStarred ? "已送星光" : "暖一下";
+      elCardStarCount.textContent = String(w.stars);
+      elCardShareBtn.hidden = isAmbient;
+    }
+
+    function selectWish(w: PublicWish | null, updateUrl = false) {
+      state.selectedWish = w;
+      // Ensure selected wish has a visible lantern in the sky if it's real
+      if (w && !state.wishLanterns.some((l) => l.wishId === w.id)) {
+        state.wishLanterns.unshift({
+          wishId: w.id,
+          x: 96 + ((Math.abs(w.id) * 19) % 78),
+          y: 68 + ((Math.abs(w.id) * 13) % 44),
+          vy: 1.65,
+          seed: Math.abs(w.id) * 0.7,
+          size: lanternSizeFor(w),
+          selected: true,
+          wish: w,
+        });
+        if (state.wishLanterns.length > 12) state.wishLanterns.pop();
+      }
+      renderWishCard();
+      syncEditorialCopy();
+      if (updateUrl && typeof window !== "undefined") {
+        const nextUrl = new URL(window.location.href);
+        if (w && w.id > 0) nextUrl.searchParams.set("w", String(w.id));
+        else nextUrl.searchParams.delete("w");
+        window.history.replaceState(null, "", nextUrl.pathname + nextUrl.search);
+      }
+    }
+
+    function syncEditorialCopy() {
+      const lit = state.litOrnaments.filter(Boolean).length;
+      elStatus.textContent = `${String(lit).padStart(2, "0")} / ${TOTAL} · #${pad4(state.wishTotal)}`;
+      btnBloom.textContent = lit === TOTAL ? "重置" : "点亮";
+      btnTheme.textContent = state.night ? "白昼" : "冬夜";
+      btnSound.textContent = document.documentElement.dataset.sound === "off" ? "音 OFF" : "音 ON";
+
+      if (state.previewWishText) {
+        elFootLeft.textContent = `「${state.previewWishText}」`;
+      } else if (state.selectedWish) {
+        elFootLeft.textContent = `「${state.selectedWish.text}」`;
+      } else if (!state.night) {
+        elFootLeft.textContent = "冬日暖阳洒在草坪上，煤球蜷在猫垫里打呼噜。";
+      } else if (lit === TOTAL) {
+        elFootLeft.textContent = "十二枚星章尽数盛放，整座花园的心愿都在闪耀。";
+      } else {
+        elFootLeft.textContent = "小小的花园，住着一只戴圣诞帽的煤球。";
+      }
+
+      if (state.selectedWish && state.selectedWish.id > 0) {
+        const who = state.selectedWish.author || "夜行旅人";
+        elFootRight.textContent = `#${pad4(state.selectedWish.id)} · ${who}`;
+      } else {
+        elFootRight.textContent = `WINTER WISH · #${pad4(state.wishTotal)}`;
+      }
+    }
+
+    // Card controls: Prev / Next / Close / Star / Copy Link / Export Keepsake
+    function cycleWish(delta: -1 | 1) {
+      const source = wishPool.length > 0 ? wishPool : AMBIENT_WISHES;
+      if (source.length === 0) return;
+      const curIdx = state.selectedWish ? source.findIndex((w) => w.id === state.selectedWish!.id) : -1;
+      const nextIdx = curIdx === -1 ? 0 : (curIdx + delta + source.length) % source.length;
+      const picked = source[nextIdx]!;
+      selectWish(picked, picked.id > 0);
+      celestaNote(delta > 0 ? 1174.66 : 987.77, 0, 0, 0.5);
+    }
+
+    document.getElementById("card-prev-btn")!.addEventListener("click", () => cycleWish(-1));
+    document.getElementById("card-next-btn")!.addEventListener("click", () => cycleWish(1));
+    document.getElementById("card-close-btn")!.addEventListener("click", () => selectWish(null, true));
+
+    document.getElementById("btn-pick-wish")!.addEventListener("click", () => {
+      const source = wishPool.length > 0 ? wishPool : AMBIENT_WISHES;
+      if (source.length === 0) return;
+      const curId = state.selectedWish?.id;
+      const candidates = source.length > 1 ? source.filter((w) => w.id !== curId) : source;
+      const picked = candidates[Math.floor(Math.random() * candidates.length)]!;
+      selectWish(picked, picked.id > 0);
+      const matchLantern = state.wishLanterns.find((l) => l.wishId === picked.id);
+      if (matchLantern) spawnSparks(matchLantern.x + 2, matchLantern.y + 2, 10, "filament");
+      celestaNote(1046.5, 0, 0, 0.6);
+      celestaNote(1567.98, 0.15, 0.08, 0.55);
+    });
+
+    elCardStarBtn.addEventListener("click", async () => {
+      const w = state.selectedWish;
+      if (!w || w.id <= 0 || starredIds.has(w.id)) return;
+      elCardStarBtn.disabled = true;
+      try {
+        const res = await fetch("/api/wishes/star", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: w.id }),
+        });
+        const data = (await res.json().catch(() => null)) as { wish?: PublicWish; error?: string } | null;
+        if (!res.ok || !data?.wish) {
+          elCardStarBtn.disabled = false;
+          if (data?.error) showFeedback(data.error, true);
+          return;
+        }
+        starredIds.add(w.id);
+        saveStarredSet();
+
+        // Update in pool & sky lanterns
+        const updated = data.wish;
+        wishPool = wishPool.map((item) => (item.id === updated.id ? updated : item));
+        state.selectedWish = updated;
+        for (const wl of state.wishLanterns) {
+          if (wl.wishId === updated.id) {
+            wl.wish = updated;
+            wl.size = lanternSizeFor(updated);
+            spawnSparks(wl.x + 3, wl.y + 3, 14, "filament");
+          }
+        }
+        celestaNote(1046.5, 0, 0, 0.7);
+        celestaNote(1567.98, 0.1, 0.07, 0.75);
+        celestaNote(2093.0, 0.2, 0.14, 0.65);
+        renderWishCard();
+      } catch {
+        elCardStarBtn.disabled = false;
+      }
+    });
+
+    elCardShareBtn.addEventListener("click", async () => {
+      const w = state.selectedWish;
+      if (!w || w.id <= 0) return;
+      const shareUrl = `${window.location.origin}/wish?w=${w.id}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        const orig = elCardShareBtn.textContent;
+        elCardShareBtn.textContent = `已复制 #${pad4(w.id)}`;
+        celestaNote(1318.51, 0, 0, 0.5);
+        setTimeout(() => {
+          elCardShareBtn.textContent = orig || "复制专属链接";
+        }, 1800);
+      } catch {
+        showFeedback(`专属链接：${shareUrl}`, false);
+      }
+    });
+
+    // Scene Helpers & Particles
+    function spawnSparks(x: number, y: number, count = 8, key = "filament", cross = false) {
+      if (state.still) return;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+        const spd = 7 + Math.random() * 14;
+        state.sparks.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 4,
+          life: 0.45 + Math.random() * 0.4,
+          key: i % 3 === 0 ? "starGold" : key,
+          cross: cross && i % 4 === 0,
+        });
+      }
+    }
+
+    function addRipple(x: number, y: number, maxR = 46) {
+      if (!state.still) state.ripples.push({ x, y, r: 2, maxR });
+    }
+
+    function spawnMeteor(x: number, y: number, vx = 82, vy = 26, withSound = false) {
+      if (!state.night || state.still) return;
+      state.meteors.push({ x, y, vx, vy, len: 13, life: 0.85 });
+      if (withSound) meteorWhooshSound((x / layout.w) * 2 - 1);
+    }
+
+    function launchFirework(tx?: number, ty?: number) {
+      if (!state.night) return;
+      const x = Math.round(tx ?? (34 + Math.random() * (layout.w - 68)));
+      const toY = Math.round(ty ?? (24 + Math.random() * 44));
+      const colors = ["gold", "red", "ice", "emerald"];
+      const color = colors[Math.floor(Math.random() * colors.length)]!;
+      const pan = (x / layout.w) * 2 - 1;
+      if (state.still) {
+        state.fireworks = [{ x, y: toY, born: state.time - 0.55, color }];
+        fireworkSound(pan, 0.04);
+        return;
+      }
+      const startY = layout.ground - 18;
+      const vy = 104;
+      state.trails.push({ x, y: startY, toY, vy, color });
+      fireworkSound(pan, Math.max(0.15, (startY - toY) / vy));
+      state.cat.alertUntil = state.time + 1.2;
+      state.cat.dir = x > state.cat.x ? 1 : -1;
+    }
+
+    function triggerSleigh() {
+      if (!state.night) return;
+      if (state.still) {
+        state.sleigh = state.sleigh ? null : { x: 118, y: 24 };
+        sleighBellSound();
+        return;
+      }
+      state.sleighStart = state.time;
+      state.sleighDropped = false;
+      state.sleigh = { x: layout.w + 8, y: 24 };
+      state.cat.alertUntil = state.time + 2.2;
+      state.cat.dir = 1;
+      sleighBellSound();
+    }
+
+    function celebrateFullBloom() {
+      state.auroraBoost = 0.85;
+      state.stockingLit = true;
+      state.constellationGlow = 1.4;
+      addRipple(layout.star.x, layout.star.y, 92);
+      spawnSparks(layout.star.x, layout.star.y, 26, "glint", true);
+      grandBloomChord();
+      if (state.night) {
+        triggerSleigh();
+        setTimeout(() => launchFirework(42, 34), 180);
+        setTimeout(() => launchFirework(144, 28), 440);
+        setTimeout(() => launchFirework(192, 42), 700);
+        setTimeout(() => spawnMeteor(24, 14, 90, 24, true), 520);
+      }
+    }
+
+    function toggleOrnament(idx: number, forceOn = false) {
+      const o = ORNAMENT_SPECS[idx]!;
+      const ox = layout.treeCx + o.dx;
+      const oy = layout.ground - o.dy;
+      const pan = (ox / layout.w) * 2 - 1;
+      const wasAllLit = state.litOrnaments.every(Boolean);
+
+      if (o.kind === "robin") {
+        state.robinHopUntil = state.time + 1.4;
+        robinChirpSound(pan);
+      }
+
+      state.litOrnaments[idx] = forceOn ? true : !state.litOrnaments[idx];
+      state.tierVel[o.tier] += (o.dx >= 0 ? 1 : -1) * 5.2;
+
+      if (state.litOrnaments[idx]) {
+        celestaNote(o.note, pan, 0, 1);
+        celestaNote(o.note * 1.5, pan * 0.8, 0.08, 0.52);
+        spawnSparks(ox, oy, 11, "filament", true);
+        addRipple(ox, oy, 28);
+      } else {
+        celestaNote(o.note * 0.5, pan, 0, 0.45);
+      }
+
+      state.cat.alertUntil = state.time + 0.9;
+      state.cat.dir = ox > state.cat.x ? 1 : -1;
+
+      if (!wasAllLit && state.litOrnaments.every(Boolean)) {
+        setTimeout(celebrateFullBloom, 150);
+      }
+      syncEditorialCopy();
+    }
+
+    function shakeFirTier(tierIdx: number, dirSign: number, x: number, y: number) {
+      state.tierVel[tierIdx] += dirSign * 9.5;
+      boughRustleSound((x / layout.w) * 2 - 1);
+      if (!state.still) {
+        for (let i = 0; i < 9; i++) {
+          state.snowFlakesExtra.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + Math.random() * 4,
+            vy: 14 + Math.random() * 14,
+            drift: (Math.random() - 0.5) * 7,
+          });
+        }
+      }
+    }
+
+    // Launch a real wish from the red postbox into the sky!
+    function launchWishFromPostbox(wish: PublicWish, selectOnArrive: boolean, playChime: boolean) {
+      const targetX = 38 + ((Math.abs(wish.id) * 29) % 148);
+      const targetY = 58 + ((Math.abs(wish.id) * 17) % 48);
+
+      state.postboxOpenUntil = state.time + 1.4;
+      spawnSparks(layout.postbox.x + 4, layout.postbox.y + 3, 12, "filament", true);
+
+      if (state.still) {
+        state.wishLanterns.unshift({
+          wishId: wish.id,
+          x: targetX,
+          y: targetY,
+          vy: 1.8,
+          seed: Math.random() * 6,
+          size: "lg",
+          selected: selectOnArrive,
+          wish,
+        });
+        if (state.wishLanterns.length > 12) state.wishLanterns.pop();
+        if (selectOnArrive) selectWish(wish, true);
+      } else {
+        state.flyingLetters.push({
+          x: layout.postbox.x + 3,
+          y: layout.postbox.y + 1,
+          tx: targetX,
+          ty: targetY,
+          progress: 0,
+          wish,
+          selectOnArrive,
+        });
+      }
+
+      if (playChime) lanternLaunchSound(-0.45);
+      state.cat.alertUntil = state.time + 1.5;
+      state.cat.dir = -1;
+    }
+
+    // Submit a real shared wish to /api/wishes
+    let submitting = false;
+    async function submitSharedWish() {
+      if (submitting) return;
+      const textVal = wishInput.value.trim();
+      const authorVal = authorInput.value.trim();
+      if (!textVal) {
+        wishInput.focus();
+        showFeedback("先写下一句心愿再寄出吧。", true);
+        return;
+      }
+
+      submitting = true;
+      wishSubmit.disabled = true;
+      wishSubmit.textContent = "寄出中…";
+      wishFeedback.hidden = true;
+
+      try {
+        if (authorVal) localStorage.setItem(AUTHOR_KEY, authorVal);
+      } catch {
+        // ignore
+      }
+
+      try {
+        const res = await fetch("/api/wishes", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            text: textVal,
+            author: authorVal,
+            stamp: currentStamp,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as { wish?: PublicWish; total?: number; error?: string } | null;
+        if (!res.ok || !data?.wish) {
+          showFeedback(data?.error ?? `寄出失败 (${res.status})，请稍后再试。`, true);
+          return;
+        }
+
+        const created = data.wish;
+        state.wishTotal = data.total ?? state.wishTotal + 1;
+        wishPool = [created, ...wishPool.filter((w) => w.id !== created.id)].slice(0, 60);
+        wishInput.value = "";
+        charCount.textContent = "0/60";
+
+        // Light the next ornament on the tree if any is still unlit!
+        const nextUnlit = state.litOrnaments.findIndex((v) => !v);
+        if (nextUnlit !== -1) toggleOrnament(nextUnlit, true);
+
+        if (!state.night) toggleTheme();
+        launchWishFromPostbox(created, true, true);
+        selectWish(created, true);
+        showFeedback(`心愿 #${pad4(created.id)} 已寄入夜空！可复制专属链接或保存纪念卡分享。`, false);
+      } catch {
+        showFeedback("网络似乎开小差了，请检查连接后再试。", true);
+      } finally {
+        submitting = false;
+        wishSubmit.disabled = false;
+        wishSubmit.textContent = "寄出心愿";
+      }
+    }
+
+    wishForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void submitSharedWish();
+    });
+
+    // Live Co-Presence Polling: watch for wishes arriving from other visitors!
+    async function pollRecentWishes() {
+      if (document.hidden) return;
+      const newestId = wishPool.reduce((m, w) => (w.id > m ? w.id : m), 0);
+      try {
+        const url = newestId > 0 ? `/api/wishes?after=${newestId}` : "/api/wishes";
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const board = (await res.json()) as WishBoard;
+        state.wishTotal = board.total;
+        if (board.wishes.length > 0) {
+          const fresh = board.wishes.filter((w) => !wishPool.some((existing) => existing.id === w.id));
+          if (fresh.length > 0) {
+            wishPool = [...fresh, ...wishPool].slice(0, 60);
+            // Animate up to 2 newly arrived wishes flying out of the red postbox!
+            fresh.slice(0, 2).reverse().forEach((w, idx) => {
+              setTimeout(() => launchWishFromPostbox(w, false, idx === 0), idx * 650);
+            });
+          }
+        }
+        syncEditorialCopy();
+      } catch {
+        // ignore transient network errors
+      }
+    }
+    window.setInterval(() => void pollRecentWishes(), 18_000);
+
+    // Hit-testing on the 220x248 pixel grid
+    function eventToCell(e: MouseEvent | PointerEvent) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: Math.floor(((e.clientX - rect.left) / rect.width) * layout.w),
+        y: Math.floor(((e.clientY - rect.top) / rect.height) * layout.h),
+      };
+    }
+
+    type HitTarget =
+      | { type: "star" }
+      | { type: "ornament"; idx: number }
+      | { type: "slip"; idx: number }
+      | { type: "lantern"; lantern: SkyLanternItem }
+      | { type: "constellation" }
+      | { type: "postbox" }
+      | { type: "snowman" }
+      | { type: "streetlamp" }
+      | { type: "cat" }
+      | { type: "gift"; idx: number }
+      | { type: "stocking" }
+      | { type: "milk" }
+      | { type: "chimney" }
+      | { type: "wreath" }
+      | { type: "house" }
+      | { type: "tower" }
+      | { type: "bough"; tierIdx: number }
+      | { type: "moon" }
+      | { type: "lawn" }
+      | { type: "sky" };
+
+    function inspectCell(x: number, y: number): HitTarget {
+      const G = layout.ground;
+      if (Math.hypot(x - layout.star.x, y - layout.star.y) <= 8) return { type: "star" };
+      for (let i = 0; i < ORNAMENT_SPECS.length; i++) {
+        const o = ORNAMENT_SPECS[i]!;
+        const ox = layout.treeCx + (state.tierSway[o.tier] || 0) + o.dx;
+        const oy = G - o.dy;
+        if (Math.abs(x - ox) <= 4.5 && Math.abs(y - oy) <= 4.5) return { type: "ornament", idx: i };
+      }
+      for (let i = 0; i < WISH_SLIP_SPECS.length; i++) {
+        const ws = WISH_SLIP_SPECS[i]!;
+        const wx = layout.treeCx + (state.tierSway[ws.tier] || 0) + ws.dx;
+        const wy = G - ws.dy + 4;
+        if (Math.abs(x - wx) <= 4.5 && Math.abs(y - wy) <= 5.5) return { type: "slip", idx: i };
+      }
+      for (const wl of state.wishLanterns) {
+        const lx = wl.x + (state.still ? 0 : Math.sin(state.time * 1.4 + wl.seed) * 2);
+        if (x >= lx - 2 && x <= lx + 8 && y >= wl.y - 2 && y <= wl.y + 10) return { type: "lantern", lantern: wl };
+      }
+      if (state.night && x >= 10 && x <= 48 && y >= 14 && y <= 38) return { type: "constellation" };
+      if (x >= layout.postbox.x - 1 && x <= layout.postbox.x + layout.postbox.w + 1 && y >= layout.postbox.y - 1 && y <= G) {
+        return { type: "postbox" };
+      }
+      if (x >= layout.snowman.x - 1 && x <= layout.snowman.x + layout.snowman.w && y >= layout.snowman.y - 2 && y <= G) {
+        return { type: "snowman" };
+      }
+      if (x >= layout.streetlamp.x - 1 && x <= layout.streetlamp.x + layout.streetlamp.w + 1 && y >= layout.streetlamp.topY && y <= G) {
+        return { type: "streetlamp" };
+      }
+      if (x >= state.cat.x - 2 && x <= state.cat.x + 16 && y >= G - 18 && y <= G) return { type: "cat" };
+      for (let i = 0; i < GIFT_SPECS.length; i++) {
+        const g = GIFT_SPECS[i]!;
+        const gx = layout.treeCx + g.dx;
+        if (x >= gx - 1 && x <= gx + g.w && y >= G - g.h - 2 && y <= G) return { type: "gift", idx: i };
+      }
+      if (x >= layout.stocking.x - 1 && x <= layout.stocking.x + 8 && y >= G - 12 && y <= G) return { type: "stocking" };
+      if (x >= layout.milk.x - 1 && x <= layout.milk.x + 8 && y >= G - 6 && y <= G) return { type: "milk" };
+      if (x >= layout.chimney.x - 2 && x <= layout.chimney.x + 6 && y >= layout.chimney.y - 6 && y <= layout.chimney.y + 6) {
+        return { type: "chimney" };
+      }
+      if (x >= layout.wreath.x - 1 && x <= layout.wreath.x + layout.wreath.w && y >= layout.wreath.y - 1 && y <= layout.wreath.y + layout.wreath.h) {
+        return { type: "wreath" };
+      }
+      if (x >= layout.house.x && x <= layout.house.x + layout.house.w && y >= G - 30 && y <= G) return { type: "house" };
+      if (x >= layout.hillTower.x - 2 && x <= layout.hillTower.x + 9 && y >= layout.hillTower.y - 3 && y <= layout.hillTower.y + 12) {
+        return { type: "tower" };
+      }
+      const dyAbove = G - y;
+      if (dyAbove >= 10 && dyAbove <= 134) {
+        const maxHW = 4 + ((134 - dyAbove) / 124) * 33;
+        if (Math.abs(x - layout.treeCx) <= maxHW) {
+          const tierIdx = Math.min(FIR_TIERS.length - 1, Math.max(0, Math.floor(((135 - dyAbove) / 126) * FIR_TIERS.length)));
+          return { type: "bough", tierIdx };
+        }
+      }
+      const moonCy = state.night ? layout.moon.y : layout.moon.y + 6;
+      if (Math.hypot(x - layout.moon.x, y - moonCy) <= 9) return { type: "moon" };
+      if (y >= G - 10 && y <= G + 6) return { type: "lawn" };
+      return { type: "sky" };
+    }
+
+    let lastSparkMs = 0;
+    let prevCellX: number | null = null;
+    let skyDragStart: { x: number; y: number } | null = null;
+    let suppressNextClick = false;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const pt = eventToCell(e);
+      const hit = inspectCell(pt.x, pt.y);
+      if (state.night && (hit.type === "sky" || hit.type === "constellation")) {
+        skyDragStart = pt;
+      } else {
+        skyDragStart = null;
+      }
+    });
+
+    canvas.addEventListener("pointerup", (e) => {
+      if (!skyDragStart) return;
+      const end = eventToCell(e);
+      const dx = end.x - skyDragStart.x;
+      const dy = end.y - skyDragStart.y;
+      if (Math.hypot(dx, dy) >= 12) {
+        const len = Math.hypot(dx, dy);
+        spawnMeteor(skyDragStart.x, skyDragStart.y, (dx / len) * 92, (dy / len) * 92, true);
+        suppressNextClick = true;
+      }
+      skyDragStart = null;
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      const { x, y } = eventToCell(e);
+      const hit = inspectCell(x, y);
+      canvas.style.cursor = hit.type === "sky" ? "crosshair" : "pointer";
+      state.hoveredWish = hit.type === "slip" ? hit.idx : -1;
+
+      if (hit.type === "constellation") {
+        state.constellationGlow = Math.max(state.constellationGlow, 0.85);
+      }
+
+      const nextPreview =
+        hit.type === "slip"
+          ? boughWishAt(hit.idx).text
+          : hit.type === "lantern"
+            ? hit.lantern.wish.text
+            : "";
+      if (nextPreview !== state.previewWishText) {
+        state.previewWishText = nextPreview;
+        syncEditorialCopy();
+      }
+
+      const now = performance.now();
+      if (!state.still && now - lastSparkMs > 44) {
+        lastSparkMs = now;
+        if (hit.type === "bough" && prevCellX !== null && Math.abs(x - prevCellX) >= 3) {
+          state.tierVel[hit.tierIdx] += Math.sign(x - prevCellX) * 3.8;
+        } else if (state.night && y >= 16 && y <= 58 && prevCellX !== null && Math.abs(x - prevCellX) >= 4) {
+          state.auroraPlucks.push({ x, strength: 0.9 });
+          if (state.auroraPlucks.length > 6) state.auroraPlucks.shift();
+          auroraHarpSound(x / layout.w);
+        } else if (state.night && y < layout.ground - 12) {
+          state.sparks.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 2,
+            vy: 2.4 + Math.random() * 2,
+            life: 0.36,
+            key: Math.random() > 0.5 ? "starGold" : "lamp",
+            cross: false,
+          });
+        }
+      }
+      prevCellX = x;
+    });
+
+    canvas.addEventListener("pointerleave", () => {
+      state.hoveredWish = -1;
+      prevCellX = null;
+      skyDragStart = null;
+      if (state.previewWishText) {
+        state.previewWishText = "";
+        syncEditorialCopy();
+      }
+    });
+
+    canvas.addEventListener("click", (e) => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
+      const { x, y } = eventToCell(e);
+      const hit = inspectCell(x, y);
+      const pan = (x / layout.w) * 2 - 1;
+
+      if (hit.type === "ornament") {
+        toggleOrnament(hit.idx);
+        return;
+      }
+      if (hit.type === "star") {
+        const nextUnlit = state.litOrnaments.findIndex((v) => !v);
+        if (nextUnlit !== -1) {
+          toggleOrnament(nextUnlit, true);
+          return;
+        }
+        addRipple(layout.star.x, layout.star.y, 76);
+        spawnSparks(layout.star.x, layout.star.y, 20, "filament");
+        grandBloomChord();
+        return;
+      }
+      if (hit.type === "constellation") {
+        state.constellationGlow = 1.35;
+        CONSTELLATION_STARS.forEach(([sx, sy]) => spawnSparks(sx, sy, 4, "lamp"));
+        constellationSound();
+        return;
+      }
+      if (hit.type === "slip") {
+        const w = boughWishAt(hit.idx);
+        selectWish(w, w.id > 0);
+        celestaNote(1046.5, pan, 0, 0.65);
+        spawnSparks(x, y, 7, "filament");
+        return;
+      }
+      if (hit.type === "lantern") {
+        const w = hit.lantern.wish;
+        selectWish(w, w.id > 0);
+        celestaNote(1174.66, pan, 0, 0.65);
+        spawnSparks(x, y, 8, "filament");
+        return;
+      }
+      if (hit.type === "postbox") {
+        if (wishInput.value.trim()) {
+          void submitSharedWish();
+        } else {
+          state.postboxOpenUntil = state.time + 1.1;
+          spawnSparks(layout.postbox.x + 4, layout.postbox.y + 3, 8, "filament");
+          lanternLaunchSound(pan);
+          wishInput.focus();
+          showFeedback("在下方写下一句心愿，点击邮筒或「寄出心愿」即可飞入大家的夜空。", false);
+        }
+        return;
+      }
+      if (hit.type === "snowman") {
+        state.snowmanHat = (state.snowmanHat + 1) % 3;
+        state.snowmanVelY = 26;
+        spawnSparks(layout.snowman.x + 11, layout.snowman.y + 6, 10, "filament");
+        snowmanBounceSound(pan);
+        return;
+      }
+      if (hit.type === "streetlamp") {
+        state.streetlampOn = !state.streetlampOn;
+        lampSwitchSound(pan);
+        if (state.streetlampOn) {
+          spawnSparks(layout.streetlamp.x + 2, layout.streetlamp.topY + 5, 8, "filament");
+          state.cat.sleepUntil = 0;
+          state.cat.targetX = layout.lawn.maxX;
+        }
+        return;
+      }
+      if (hit.type === "cat") {
+        state.cat.pose = "happy";
+        state.cat.petUntil = state.time + 1.3;
+        state.cat.sleepUntil = 0;
+        if (state.time - state.cat.lastPetTime < 1.1) {
+          state.cat.petCombo += 1;
+        } else {
+          state.cat.petCombo = 1;
+        }
+        state.cat.lastPetTime = state.time;
+        const jumpNow = state.cat.petCombo >= 3;
+        if (jumpNow) {
+          state.cat.jumpVel = 32;
+          state.cat.petCombo = 0;
+          spawnSparks(state.cat.x + 8, layout.ground - 12, 10, "heart");
+        }
+        petMeiqiuSound(pan, jumpNow);
+        return;
+      }
+      if (hit.type === "gift") {
+        state.giftsOpen[hit.idx] = !state.giftsOpen[hit.idx];
+        const g = GIFT_SPECS[hit.idx]!;
+        celestaNote(659.25 + hit.idx * 130, pan, 0, 0.8);
+        if (state.giftsOpen[hit.idx]) {
+          celestaNote(987.77 + hit.idx * 140, pan, 0.08, 0.78);
+          spawnSparks(layout.treeCx + g.dx + 4, layout.ground - g.h - 2, 9, "filament");
+          if (hit.idx === 3) {
+            state.cat.sleepUntil = 0;
+            state.cat.targetX = layout.lawn.minX;
+            state.cat.jumpVel = 22;
+            petMeiqiuSound(pan, true);
+          }
+        }
+        return;
+      }
+      if (hit.type === "stocking") {
+        state.stockingLit = !state.stockingLit;
+        celestaNote(state.stockingLit ? 1318.51 : 783.99, pan, 0, 0.7);
+        spawnSparks(layout.stocking.x + 4, layout.ground - 10, 7, "filament");
+        return;
+      }
+      if (hit.type === "milk") {
+        state.milkWarmUntil = state.time + 4.5;
+        state.cat.sleepUntil = 0;
+        state.cat.targetX = layout.lawn.maxX;
+        petMeiqiuSound(pan, false);
+        return;
+      }
+      if (hit.type === "chimney") {
+        state.smokeHearts.push({
+          x: layout.chimney.x + 2,
+          y: layout.chimney.y - 4,
+          vy: -8,
+          life: 2.4,
+          pink: Math.random() > 0.35,
+        });
+        celestaNote(1567.98, pan, 0, 0.5);
+        return;
+      }
+      if (hit.type === "wreath") {
+        state.wreathRingUntil = state.time + 1.0;
+        celestaNote(2093.0, pan, 0, 0.55);
+        celestaNote(2637.02, pan, 0.08, 0.5);
+        spawnSparks(layout.wreath.x + 4, layout.wreath.y + 4, 8, "filament");
+        return;
+      }
+      if (hit.type === "house") {
+        state.houseWarm = !state.houseWarm;
+        lampSwitchSound(pan);
+        return;
+      }
+      if (hit.type === "tower") {
+        state.towerLit = true;
+        launchFirework(layout.hillTower.x + 3, 42);
+        return;
+      }
+      if (hit.type === "bough") {
+        shakeFirTier(hit.tierIdx, x >= layout.treeCx ? 1 : -1, x, y);
+        return;
+      }
+      if (hit.type === "moon") {
+        triggerSleigh();
+        return;
+      }
+      if (hit.type === "lawn") {
+        const clampedX = Math.max(layout.lawn.minX, Math.min(layout.lawn.maxX + 6, x - 3));
+        state.yarn.vx = (clampedX >= state.yarn.x ? 1 : -1) * 34;
+        state.cat.sleepUntil = 0;
+        state.cat.targetX = Math.max(layout.lawn.minX, Math.min(layout.lawn.maxX, clampedX - 6));
+        yarnRollSound(pan);
+        return;
+      }
+      launchFirework(x, y);
+    });
+
+    // Bottom button row
+    btnBloom.addEventListener("click", () => {
+      const allLit = state.litOrnaments.every(Boolean);
+      if (allLit) {
+        state.litOrnaments = initialLitArray(Math.min(4, state.wishTotal));
+        state.stockingLit = false;
+        state.giftsOpen = [false, false, false, false];
+        state.constellationGlow = 0;
+        celestaNote(523.25, 0, 0, 0.6);
+      } else {
+        state.litOrnaments = new Array(TOTAL).fill(true);
+        celebrateFullBloom();
+      }
+      syncEditorialCopy();
+    });
+
+    document.getElementById("btn-meteor")!.addEventListener("click", () => {
+      if (!state.night) toggleTheme();
+      spawnMeteor(18 + Math.random() * 50, 12 + Math.random() * 18, 88, 26, true);
+      state.constellationGlow = Math.max(state.constellationGlow, 0.95);
+    });
+
+    document.getElementById("btn-sleigh")!.addEventListener("click", () => triggerSleigh());
+
+    function toggleTheme() {
+      state.night = !state.night;
+      document.documentElement.dataset.theme = state.night ? "dark" : "light";
+      try {
+        localStorage.setItem("theme", state.night ? "dark" : "light");
+      } catch {
+        // ignore
+      }
+      state.ripples = [];
+      state.trails = [];
+      state.fireworks = [];
+      state.meteors = [];
+      state.sparks = [];
+      if (!state.night) {
+        state.sleigh = null;
+        state.cat.sleepUntil = state.time + 12;
+      } else {
+        state.cat.sleepUntil = 0;
+      }
+      lampSwitchSound(0);
+      syncEditorialCopy();
+    }
+    btnTheme.addEventListener("click", toggleTheme);
+
+    function toggleSound() {
+      const nextOff = document.documentElement.dataset.sound !== "off";
+      if (nextOff) document.documentElement.dataset.sound = "off";
+      else delete document.documentElement.dataset.sound;
+      try {
+        localStorage.setItem("sound", nextOff ? "off" : "on");
+      } catch {
+        // ignore
+      }
+      syncEditorialCopy();
+    }
+    btnSound.addEventListener("click", toggleSound);
+
+    const rootWrap = document.getElementById("wish-root")!;
+    function togglePureMode() {
+      const next = rootWrap.dataset.pure !== "true";
+      rootWrap.dataset.pure = next ? "true" : "false";
+    }
+    document.getElementById("btn-pure")!.addEventListener("click", togglePureMode);
+
+    document.getElementById("kb-ornament")!.addEventListener("click", () => {
+      const idx = state.litOrnaments.findIndex((v) => !v);
+      toggleOrnament(idx === -1 ? 0 : idx);
+    });
+    document.getElementById("kb-pet")!.addEventListener("click", () => {
+      state.cat.pose = "happy";
+      state.cat.petUntil = state.time + 1.25;
+      petMeiqiuSound(0.2, false);
+    });
+    document.getElementById("kb-sleigh")!.addEventListener("click", () => triggerSleigh());
+    document.getElementById("kb-lantern")!.addEventListener("click", () => cycleWish(1));
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === wishInput || document.activeElement === authorInput) return;
+      if (e.key === "h" || e.key === "H" || e.key === "Escape") {
+        if (e.key === "Escape" && rootWrap.dataset.pure !== "true") {
+          if (state.selectedWish) selectWish(null, true);
+          return;
+        }
+        togglePureMode();
+      }
+      if (e.key === "m" || e.key === "M") toggleSound();
+      if (e.key === "d" || e.key === "D") toggleTheme();
+    });
+
+    // 1080x1440 (3:4) Keepsake Poster PNG Exporter (renders pixel scene + optional personal wish & wax seal!)
+    async function exportPosterPng(featuredWish: PublicWish | null) {
+      await document.fonts.ready;
+      const W = 1080;
+      const H = 1440;
+      const scale = W / 660;
+      const out = document.createElement("canvas");
+      out.width = W;
+      out.height = H;
+      const octx = out.getContext("2d")!;
+
+      const dark = state.night;
+      const bg = dark ? "#111111" : "#FBFAF8";
+      const dash = dark ? "#3A3936" : "#D4D1CA";
+      const dim = dark ? "#8F8B83" : "#6E6B65";
+      const ink = dark ? "#EDEAE3" : "#1A1A19";
+      const accent = dark ? "#F5C85C" : "#267352";
+
+      octx.fillStyle = bg;
+      octx.fillRect(0, 0, W, H);
+
+      const padX = Math.round(32 * scale);
+      octx.font = `400 ${Math.round(12 * scale)}px "Paper Mono", "Noto Sans SC", monospace`;
+      octx.fillStyle = dim;
+      octx.textBaseline = "top";
+      octx.fillText("FRANVY / 煤球的花园", padX, Math.round(22 * scale));
+
+      octx.fillStyle = accent;
+      octx.textAlign = "right";
+      octx.fillText(elStatus.textContent || "", W - padX, Math.round(22 * scale));
+      octx.textAlign = "left";
+
+      octx.strokeStyle = dash;
+      octx.lineWidth = Math.max(1, scale);
+      octx.setLineDash([Math.round(3 * scale), Math.round(5 * scale)]);
+      octx.beginPath();
+      octx.moveTo(padX, Math.round(52 * scale));
+      octx.lineTo(W - padX, Math.round(52 * scale));
+      octx.stroke();
+
+      const sceneY = Math.round(62 * scale);
+      const sceneH = Math.round(744 * scale);
+      octx.imageSmoothingEnabled = false;
+      octx.drawImage(canvas, 0, sceneY, W, sceneH);
+
+      const footY = Math.round(814 * scale);
+      octx.beginPath();
+      octx.moveTo(padX, footY);
+      octx.lineTo(W - padX, footY);
+      octx.stroke();
+      octx.setLineDash([]);
+
+      if (featuredWish) {
+        // Draw pixel wax seal + personalized wish + ID + franvy.cc/wish share cue
+        const sealX = padX;
+        const sealY = footY + Math.round(12 * scale);
+        paintSealOnCanvas(octx, featuredWish.stamp, sealX, sealY, Math.round(2.4 * scale));
+
+        const textX = sealX + Math.round(34 * scale);
+        octx.font = `500 ${Math.round(13.5 * scale)}px "Inter", "PingFang SC", "Noto Sans SC", sans-serif`;
+        octx.fillStyle = ink;
+        const shownText = featuredWish.text.length > 32 ? `${featuredWish.text.slice(0, 32)}…` : featuredWish.text;
+        octx.fillText(`「${shownText}」`, textX, footY + Math.round(11 * scale));
+
+        const who = featuredWish.author || "夜行旅人";
+        const code = featuredWish.id > 0 ? `#${pad4(featuredWish.id)}` : "GARDEN";
+        octx.font = `400 ${Math.round(10.5 * scale)}px "Paper Mono", "PingFang SC", monospace`;
+        octx.fillStyle = accent;
+        octx.fillText(`${code} · ${who}`, textX, footY + Math.round(33 * scale));
+
+        octx.fillStyle = dim;
+        octx.textAlign = "right";
+        octx.fillText(
+          featuredWish.id > 0 ? `franvy.cc/wish?w=${featuredWish.id}` : "franvy.cc/wish",
+          W - padX,
+          footY + Math.round(33 * scale),
+        );
+        octx.textAlign = "left";
+      } else {
+        octx.font = `400 ${Math.round(13 * scale)}px "Inter", "PingFang SC", "Noto Sans SC", sans-serif`;
+        octx.fillStyle = accent;
+        octx.fillText(elFootLeft.textContent || "", padX, footY + Math.round(18 * scale));
+
+        octx.font = `400 ${Math.round(11.5 * scale)}px "Paper Mono", monospace`;
+        octx.fillStyle = dim;
+        octx.textAlign = "right";
+        octx.fillText("franvy.cc/wish", W - padX, footY + Math.round(19 * scale));
+        octx.textAlign = "left";
+      }
+
+      const url = out.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = url;
+      const suffix = featuredWish && featuredWish.id > 0 ? `wish-${pad4(featuredWish.id)}` : "garden";
+      a.download = `meiqiu-christmas-${suffix}.png`;
+      a.click();
+    }
+
+    document.getElementById("btn-export")!.addEventListener("click", () => void exportPosterPng(state.selectedWish));
+    elCardExportBtn.addEventListener("click", () => void exportPosterPng(state.selectedWish));
+
+    // Physics & Render Loop (capped cleanly, pauses when tab hidden)
+    function stepPhysics(dt: number) {
+      state.time += dt;
+      state.auroraBoost = Math.max(0, state.auroraBoost - dt * 0.06);
+      state.constellationGlow = Math.max(0, state.constellationGlow - dt * 0.22);
+
+      for (let i = state.auroraPlucks.length - 1; i >= 0; i--) {
+        state.auroraPlucks[i]!.strength -= dt * 1.1;
+        if (state.auroraPlucks[i]!.strength <= 0) state.auroraPlucks.splice(i, 1);
+      }
+
+      if (state.night && state.time > state.nextMeteorAt) {
+        spawnMeteor(16 + Math.random() * 90, 10 + Math.random() * 22, 74 + Math.random() * 22, 22 + Math.random() * 12, false);
+        state.nextMeteorAt = state.time + 5.8 + Math.random() * 4.5;
+      }
+
+      for (let i = state.meteors.length - 1; i >= 0; i--) {
+        const mt = state.meteors[i]!;
+        mt.x += mt.vx * dt;
+        mt.y += mt.vy * dt;
+        mt.life -= dt;
+        if (mt.life <= 0 || mt.x > layout.w + 14 || mt.y > layout.ground - 50) {
+          state.meteors.splice(i, 1);
+        }
+      }
+
+      for (let i = 0; i < state.tierSway.length; i++) {
+        const force = -28 * state.tierSway[i]! - 5.2 * state.tierVel[i]!;
+        state.tierVel[i]! += force * dt;
+        state.tierSway[i]! += state.tierVel[i]! * dt;
+        if (Math.abs(state.tierSway[i]!) < 0.04 && Math.abs(state.tierVel[i]!) < 0.08) {
+          state.tierSway[i] = 0;
+          state.tierVel[i] = 0;
+        }
+      }
+
+      if (state.snowmanJump > 0 || state.snowmanVelY !== 0) {
+        state.snowmanJump += state.snowmanVelY * dt;
+        state.snowmanVelY -= 85 * dt;
+        if (state.snowmanJump <= 0) {
+          state.snowmanJump = 0;
+          state.snowmanVelY = 0;
+        }
+      }
+
+      if (state.cat.jumpY > 0 || state.cat.jumpVel !== 0) {
+        state.cat.jumpY += state.cat.jumpVel * dt;
+        state.cat.jumpVel -= 95 * dt;
+        if (state.cat.jumpY <= 0) {
+          state.cat.jumpY = 0;
+          state.cat.jumpVel = 0;
+        }
+      }
+
+      if (Math.abs(state.yarn.vx) > 0.4) {
+        state.yarn.x += state.yarn.vx * dt;
+        state.yarn.vx *= Math.pow(0.18, dt);
+        if (state.yarn.x < layout.lawn.minX) {
+          state.yarn.x = layout.lawn.minX;
+          state.yarn.vx = Math.abs(state.yarn.vx) * 0.5;
+        }
+        if (state.yarn.x > layout.lawn.maxX + 6) {
+          state.yarn.x = layout.lawn.maxX + 6;
+          state.yarn.vx = -Math.abs(state.yarn.vx) * 0.5;
+        }
+      } else {
+        state.yarn.vx = 0;
+      }
+
+      const cat = state.cat;
+      if (cat.petUntil > state.time) {
+        cat.pose = "happy";
+      } else if (cat.alertUntil > state.time) {
+        cat.pose = "alert";
+      } else if (cat.sleepUntil > state.time) {
+        cat.pose = "sleep";
+      } else if (Math.abs(cat.targetX - cat.x) > 0.8) {
+        const dir = Math.sign(cat.targetX - cat.x);
+        cat.dir = dir;
+        cat.x += dir * 14 * dt;
+        cat.pose = Math.floor(state.time * 7) % 2 === 0 ? "walkA" : "walkB";
+        if (Math.abs(cat.x - (state.prints[state.prints.length - 1] ?? 0)) >= 7) {
+          state.prints.push(Math.round(cat.x + 5));
+          if (state.prints.length > 9) state.prints.shift();
+        }
+      } else {
+        cat.pose = Math.floor(state.time * 0.4) % 7 === 0 ? "blink" : "idle";
+        cat.wanderCooldown -= dt;
+        if (cat.wanderCooldown <= 0) {
+          cat.wanderCooldown = 4.2 + Math.random() * 5;
+          if (!state.night && Math.random() < 0.35) {
+            cat.sleepUntil = state.time + 6;
+          } else {
+            cat.targetX = layout.lawn.minX + Math.random() * (layout.lawn.maxX - layout.lawn.minX);
+          }
+        }
+      }
+
+      for (let i = state.flyingLetters.length - 1; i >= 0; i--) {
+        const fl = state.flyingLetters[i]!;
+        fl.progress += dt * 1.15;
+        const p = Math.min(1, fl.progress);
+        const startX = layout.postbox.x + 3;
+        const startY = layout.postbox.y + 1;
+        fl.x = startX + (fl.tx - startX) * p + Math.sin(p * Math.PI * 2) * 6;
+        fl.y = startY + (fl.ty - startY) * (1 - (1 - p) ** 1.6);
+        if (Math.random() < 0.45) {
+          state.sparks.push({ x: fl.x + 2, y: fl.y + 2, vx: 0, vy: 4, life: 0.25, key: "starGold", cross: false });
+        }
+        if (p >= 1) {
+          spawnSparks(fl.tx + 3, fl.ty + 3, 10, "filament");
+          state.wishLanterns.unshift({
+            wishId: fl.wish.id,
+            x: fl.tx,
+            y: fl.ty,
+            vy: 1.85,
+            seed: Math.random() * 6,
+            size: "lg",
+            selected: fl.selectOnArrive || state.selectedWish?.id === fl.wish.id,
+            wish: fl.wish,
+          });
+          if (state.wishLanterns.length > 12) state.wishLanterns.pop();
+          celestaNote(1567.98, (fl.tx / layout.w) * 2 - 1, 0, 0.55);
+          state.flyingLetters.splice(i, 1);
+        }
+      }
+
+      for (let i = state.smokeHearts.length - 1; i >= 0; i--) {
+        const sh = state.smokeHearts[i]!;
+        sh.y += sh.vy * dt;
+        sh.x += Math.sin(state.time * 2.5 + i) * 2.5 * dt;
+        sh.life -= dt;
+        if (sh.life <= 0 || sh.y < 8) state.smokeHearts.splice(i, 1);
+      }
+
+      for (const wl of state.wishLanterns) {
+        wl.y -= wl.vy * dt;
+        if (wl.y < -10) {
+          wl.y = layout.ground - 34;
+          wl.x = 18 + Math.random() * (layout.w - 36);
+        }
+      }
+
+      if (state.sleigh) {
+        const elapsed = state.time - state.sleighStart;
+        const dur = 5.4;
+        if (elapsed > dur) {
+          state.sleigh = null;
+        } else {
+          const p = elapsed / dur;
+          state.sleigh = {
+            x: layout.w + 8 - (layout.w + 58) * p,
+            y: 20 + Math.sin(p * Math.PI * 2.2) * 5,
+          };
+          if (!state.sleighDropped && p >= 0.46) {
+            state.sleighDropped = true;
+            state.skyDrops.push({
+              x: state.sleigh.x + 18,
+              y: state.sleigh.y + 8,
+              vy: 14,
+              seed: Math.random() * 5,
+              color: Math.random() > 0.5 ? "holly" : "lamp",
+            });
+            celestaNote(1760, 0, 0, 0.5);
+          }
+        }
+      }
+
+      for (let i = state.skyDrops.length - 1; i >= 0; i--) {
+        const sd = state.skyDrops[i]!;
+        sd.y += sd.vy * dt;
+        if (sd.y >= layout.ground - 2) {
+          spawnSparks(sd.x, layout.ground - 3, 9, "filament");
+          celestaNote(1318.51, (sd.x / layout.w) * 2 - 1, 0, 0.45);
+          state.skyDrops.splice(i, 1);
+        }
+      }
+
+      for (let i = state.trails.length - 1; i >= 0; i--) {
+        const tr = state.trails[i]!;
+        tr.y -= tr.vy * dt;
+        if (tr.y <= tr.toY) {
+          state.fireworks.push({ x: tr.x, y: tr.toY, born: state.time, color: tr.color });
+          state.trails.splice(i, 1);
+        }
+      }
+      state.fireworks = state.fireworks.filter((fw) => state.time - fw.born < 1.35);
+
+      for (let i = state.ripples.length - 1; i >= 0; i--) {
+        state.ripples[i]!.r += 54 * dt;
+        if (state.ripples[i]!.r > state.ripples[i]!.maxR) state.ripples.splice(i, 1);
+      }
+
+      for (let i = state.sparks.length - 1; i >= 0; i--) {
+        const sp = state.sparks[i]!;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vy += 26 * dt;
+        sp.life -= dt;
+        if (sp.life <= 0) state.sparks.splice(i, 1);
+      }
+
+      for (let i = state.snowFlakesExtra.length - 1; i >= 0; i--) {
+        const sf = state.snowFlakesExtra[i]!;
+        sf.x += sf.drift * dt;
+        sf.y += sf.vy * dt;
+        if (sf.y >= layout.ground) state.snowFlakesExtra.splice(i, 1);
+      }
+    }
+
+    function paint() {
+      const pal: Record<string, string> = state.night ? PALETTES.dark : PALETTES.light;
+      const keys = renderGardenFrame(layout, state) as Array<string | null>;
+      ctx.fillStyle = pal.bg!;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const w = layout.w;
+      const h = layout.h;
+      for (let y = 0; y < h; y++) {
+        const rowOff = y * w;
+        let x = 0;
+        while (x < w) {
+          const k = keys[rowOff + x];
+          if (!k) {
+            x++;
+            continue;
+          }
+          let end = x + 1;
+          while (end < w && keys[rowOff + end] === k) end++;
+          ctx.fillStyle = pal[k] || pal.bg!;
+          ctx.fillRect(x * CELL, y * CELL, (end - x) * CELL, CELL);
+          x = end;
+        }
+      }
+    }
+
+    renderWishCard();
+    syncEditorialCopy();
+    paint();
+
+    let lastTs = performance.now();
+    function loop(ts: number) {
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!document.hidden) {
+        if (!state.still) stepPhysics(dt);
+        paint();
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</Base>
+
+<style>
+  .wish-page {
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+    padding: 18px 12px 28px;
+  }
+
+  .wish-stage {
+    width: min(100%, 548px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .poster {
+    width: 100%;
+    background: linear-gradient(var(--card), var(--card));
+    border: 1px solid var(--edge);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 22px 56px rgba(0, 0, 0, 0.34);
+  }
+
+  .poster-head {
+    padding: 11px 16px;
+    border-bottom: 1px dashed var(--edge);
+  }
+
+  .eyebrow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--dim);
+  }
+
+  .eyebrow-home {
+    color: var(--dim);
+    text-decoration: none;
+    transition: color 0.14s ease;
+  }
+
+  .eyebrow-home:hover {
+    color: var(--ink);
+  }
+
+  .status-readout {
+    color: #f5c85c;
+  }
+
+  :global(:root[data-theme="light"]) .status-readout {
+    color: #267352;
+  }
+
+  .scene-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 220 / 248;
+    background: linear-gradient(#141413, #141413);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  :global(:root[data-theme="light"]) .scene-wrap {
+    background: linear-gradient(#f0ede6, #f0ede6);
+  }
+
+  #garden-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .poster-foot {
+    padding: 10px 16px;
+    border-top: 1px dashed var(--edge);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 11.5px;
+    color: var(--dim);
+  }
+
+  .foot-left {
+    color: #f5c85c;
+    font-family: var(--font-sans);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(:root[data-theme="light"]) .foot-left {
+    color: #267352;
+  }
+
+  .foot-right {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--mute);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Tactile Wish Slip Card */
+  .wish-slip-card {
+    border: 1px solid color-mix(in srgb, #f5c85c 42%, var(--edge));
+    background: linear-gradient(var(--card), var(--card));
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .wish-slip-card[hidden] {
+    display: none;
+  }
+
+  .slip-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .slip-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--dim);
+  }
+
+  .slip-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .slip-id {
+    color: #f5c85c;
+  }
+
+  :global(:root[data-theme="light"]) .slip-id {
+    color: #267352;
+  }
+
+  .slip-author {
+    font-family: var(--font-sans);
+    color: var(--body);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .slip-time {
+    color: var(--mute);
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  .slip-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .mini-btn {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--edge);
+    background: linear-gradient(var(--tint), var(--tint));
+    color: var(--dim);
+    cursor: pointer;
+  }
+
+  .mini-btn:hover {
+    color: var(--ink);
+    border-color: var(--dim);
+  }
+
+  .slip-quote {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  .slip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Composer & Controls */
+  .editorial-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: opacity 0.16s ease;
+  }
+
+  .wish-page[data-pure="true"] .poster-head,
+  .wish-page[data-pure="true"] .poster-foot,
+  .wish-page[data-pure="true"] .wish-slip-card,
+  .wish-page[data-pure="true"] .editorial-controls {
+    display: none;
+  }
+
+  .composer-box {
+    border: 1px solid var(--edge);
+    background: linear-gradient(var(--card), var(--card));
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .composer-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .seal-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .seal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    border: 1px solid var(--edge);
+    background: linear-gradient(var(--tint), var(--tint));
+    color: var(--dim);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: border-color 0.14s ease, color 0.14s ease;
+  }
+
+  .seal-btn:hover {
+    color: var(--ink);
+  }
+
+  .seal-btn[data-active="true"] {
+    border-color: #f5c85c;
+    color: var(--ink);
+  }
+
+  :global(:root[data-theme="light"]) .seal-btn[data-active="true"] {
+    border-color: #267352;
+  }
+
+  .seal-icon {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .author-input {
+    width: 126px;
+    min-width: 96px;
+    background: linear-gradient(var(--tint), var(--tint));
+    border: 1px solid var(--edge);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    padding: 4px 8px;
+    outline: none;
+  }
+
+  .author-input:focus {
+    border-color: #f5c85c;
+  }
+
+  .wish-bar {
+    display: flex;
+    gap: 6px;
+  }
+
+  .wish-input-wrap {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .wish-input {
+    width: 100%;
+    background: linear-gradient(var(--tint), var(--tint));
+    border: 1px solid var(--edge);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    padding: 7px 44px 7px 10px;
+    outline: none;
+  }
+
+  .wish-input::placeholder,
+  .author-input::placeholder {
+    color: var(--mute);
+  }
+
+  .wish-input:focus {
+    border-color: #f5c85c;
+  }
+
+  .char-count {
+    position: absolute;
+    right: 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--mute);
+    pointer-events: none;
+  }
+
+  .composer-feedback {
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: #f5c85c;
+  }
+
+  :global(:root[data-theme="light"]) .composer-feedback {
+    color: #267352;
+  }
+
+  .composer-feedback[data-error="true"] {
+    color: #f87171;
+  }
+
+  .composer-feedback[hidden] {
+    display: none;
+  }
+
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .mono-btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--body);
+    background: linear-gradient(var(--card), var(--card));
+    border: 1px solid var(--edge);
+    padding: 6px 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .mono-btn:hover:not(:disabled) {
+    color: var(--ink);
+    border-color: var(--dim);
+  }
+
+  .mono-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .mono-btn[data-primary="true"] {
+    border-color: color-mix(in srgb, #e05246 58%, var(--edge));
+    color: var(--ink);
+  }
+
+  .mono-btn[data-gold="true"] {
+    border-color: color-mix(in srgb, #f5c85c 52%, var(--edge));
+    color: #f5c85c;
+  }
+
+  :global(:root[data-theme="light"]) .mono-btn[data-gold="true"] {
+    border-color: color-mix(in srgb, #267352 48%, var(--edge));
+    color: #267352;
+  }
+
+  @media (max-width: 460px) {
+    .wish-page {
+      padding: 8px 8px 22px;
+    }
+    .author-input {
+      flex: 1;
+    }
+  }
+</style>
