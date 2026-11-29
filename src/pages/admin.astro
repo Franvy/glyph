@@ -1,24 +1,30 @@
 ---
 import { env } from "cloudflare:workers";
 import { AdminEditor } from "@/components/admin-editor";
+import { AdminWishes } from "@/components/admin-wishes";
 import Band from "@/components/band.astro";
 import Base from "@/layouts/base.astro";
 import { getContent } from "@/lib/content";
+import { listAdminWishes } from "@/lib/wishes";
 
 // On demand: reads D1. src/middleware.ts lets the request in only with a valid Cloudflare Access token.
 export const prerender = false;
 
-const content = await getContent(env.DB);
+const [content, initialWishes] = await Promise.all([getContent(env.DB), listAdminWishes(env.DB)]);
 ---
 
 <Base title="Admin · glyph" description="Edit the content of the home page." countView={false} noindex>
   <header>
     <Band i={0} class="flex items-center justify-between p-3">
       <h1 class="text-lg leading-[23px] font-bold text-ink">~/admin</h1>
-      <a href="/" class="link text-sm text-dim">← Home</a>
+      <div class="flex items-center gap-4">
+        <a href="#wishes" class="link text-sm text-dim">Wishes ({initialWishes.length})</a>
+        <a href="/" class="link text-sm text-dim">← Home</a>
+      </div>
     </Band>
   </header>
   <main>
     <AdminEditor client:load initial={content} />
+    <AdminWishes client:load initial={initialWishes} />
   </main>
 </Base>

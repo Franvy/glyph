@@ -1,0 +1,379 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "207be360-ac9c-4b94-805b-6d15f541603d",
+  "prevId": "3534291c-d8e8-4348-988c-2dbd814c3740",
+  "tables": {
+    "contribution_days": {
+      "name": "contribution_days",
+      "columns": {
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "contribution_days_date_iso": {
+          "name": "contribution_days_date_iso",
+          "value": "\"contribution_days\".\"date\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'"
+        },
+        "contribution_days_count_non_negative": {
+          "name": "contribution_days_count_non_negative",
+          "value": "\"contribution_days\".\"count\" >= 0"
+        }
+      }
+    },
+    "counters": {
+      "name": "counters",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "counters_name_known": {
+          "name": "counters_name_known",
+          "value": "\"counters\".\"name\" IN ('views', 'pets')"
+        },
+        "counters_count_non_negative": {
+          "name": "counters_count_non_negative",
+          "value": "\"counters\".\"count\" >= 0"
+        }
+      }
+    },
+    "duolingo_profiles": {
+      "name": "duolingo_profiles",
+      "columns": {
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "streak": {
+          "name": "streak",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "total_xp": {
+          "name": "total_xp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "learning": {
+          "name": "learning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "duolingo_profiles_username_not_empty": {
+          "name": "duolingo_profiles_username_not_empty",
+          "value": "length(\"duolingo_profiles\".\"username\") > 0"
+        },
+        "duolingo_profiles_streak_non_negative": {
+          "name": "duolingo_profiles_streak_non_negative",
+          "value": "\"duolingo_profiles\".\"streak\" >= 0"
+        },
+        "duolingo_profiles_total_xp_non_negative": {
+          "name": "duolingo_profiles_total_xp_non_negative",
+          "value": "\"duolingo_profiles\".\"total_xp\" >= 0"
+        }
+      }
+    },
+    "github_profiles": {
+      "name": "github_profiles",
+      "columns": {
+        "login": {
+          "name": "login",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stars": {
+          "name": "stars",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "followers": {
+          "name": "followers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "achievements": {
+          "name": "achievements",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "github_profiles_login_not_empty": {
+          "name": "github_profiles_login_not_empty",
+          "value": "length(\"github_profiles\".\"login\") > 0"
+        },
+        "github_profiles_stars_non_negative": {
+          "name": "github_profiles_stars_non_negative",
+          "value": "\"github_profiles\".\"stars\" >= 0"
+        },
+        "github_profiles_followers_non_negative": {
+          "name": "github_profiles_followers_non_negative",
+          "value": "\"github_profiles\".\"followers\" >= 0"
+        },
+        "github_profiles_achievements_list": {
+          "name": "github_profiles_achievements_list",
+          "value": "json_valid(\"github_profiles\".\"achievements\") AND json_type(\"github_profiles\".\"achievements\") = 'array'"
+        }
+      }
+    },
+    "sections": {
+      "name": "sections",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "sections_name_known": {
+          "name": "sections_name_known",
+          "value": "\"sections\".\"name\" IN ('profile', 'projects', 'skills', 'now', 'snapshots', 'banner')"
+        },
+        "sections_data_json": {
+          "name": "sections_data_json",
+          "value": "json_valid(\"sections\".\"data\")"
+        }
+      }
+    },
+    "wishes": {
+      "name": "wishes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author": {
+          "name": "author",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "stamp": {
+          "name": "stamp",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'star'"
+        },
+        "stars": {
+          "name": "stars",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "ip_hash": {
+          "name": "ip_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "wishes_visible_idx": {
+          "name": "wishes_visible_idx",
+          "columns": [
+            "hidden",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "wishes_rate_idx": {
+          "name": "wishes_rate_idx",
+          "columns": [
+            "ip_hash",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "wishes_text_len": {
+          "name": "wishes_text_len",
+          "value": "length(\"wishes\".\"text\") >= 1 AND length(\"wishes\".\"text\") <= 60"
+        },
+        "wishes_author_len": {
+          "name": "wishes_author_len",
+          "value": "length(\"wishes\".\"author\") <= 16"
+        },
+        "wishes_stamp_known": {
+          "name": "wishes_stamp_known",
+          "value": "\"wishes\".\"stamp\" IN ('cat', 'star', 'fish', 'bell')"
+        },
+        "wishes_stars_non_negative": {
+          "name": "wishes_stars_non_negative",
+          "value": "\"wishes\".\"stars\" >= 0"
+        },
+        "wishes_hidden_bool": {
+          "name": "wishes_hidden_bool",
+          "value": "\"wishes\".\"hidden\" IN (0, 1)"
+        },
+        "wishes_created_at_positive": {
+          "name": "wishes_created_at_positive",
+          "value": "\"wishes\".\"created_at\" > 0"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
