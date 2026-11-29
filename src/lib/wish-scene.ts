@@ -1,8 +1,18 @@
 // @ts-nocheck
 // Pure 3px pixel-grid Christmas wish tree engine shared with /wish.
 // Pure 3 px cell-grid Christmas Tree Event engine for "煤球的花园 · 3:4 圣诞树竖版".
-// Shared by the Paper spec SVG generator, 1080×1440 static cover renderer, and 60 fps interactive canvas.
+// Shared by the Paper spec SVG generator, 1080×1440 static cover renderer, and interactive canvas.
 // Every coordinate snaps strictly to the integer 3 px grid; light halos, cones & aurora use 2×2 / 4×4 Bayer dithering.
+
+export type CatPose = "idle" | "blink" | "walk1" | "walk2" | "happy" | "alert" | "sleep";
+
+export interface GardenRipple {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  alpha?: number;
+}
 
 export const CELL = 3;
 
@@ -817,16 +827,18 @@ export function computeGarlandNodes(l, tierSway = [0, 0, 0, 0, 0, 0, 0]) {
   const nodes = [];
   let globalIdx = 0;
   GARLAND_SWAGS.forEach((g, sIdx) => {
-    const steps = Math.max(18, Math.round(Math.hypot(g.x1 - g.x0, g.y1 - g.y0)));
+    const dx = g.x1 - g.x0;
+    const dy = g.y1 - g.y0;
+    const steps = Math.max(18, Math.round(Math.sqrt(dx * dx + dy * dy)));
     const dir = sIdx % 2 === 0 ? 1 : -1;
+    const tierIdx = Math.min(FIR_TIERS.length - 1, sIdx + 1);
+    const sway = Math.round(tierSway[tierIdx] || 0);
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const u = (sIdx + t) / GARLAND_SWAGS.length;
-      const lx = dir === 1 ? g.x0 + (g.x1 - g.x0) * t : g.x1 + (g.x0 - g.x1) * t;
-      const ly = dir === 1 ? g.y0 + (g.y1 - g.y0) * t : g.y1 + (g.y0 - g.y1) * t;
+      const lx = dir === 1 ? g.x0 + dx * t : g.x1 - dx * t;
+      const ly = dir === 1 ? g.y0 + dy * t : g.y1 - dy * t;
       const sag = Math.sin(t * Math.PI) * g.sag;
-      const tierIdx = Math.min(FIR_TIERS.length - 1, sIdx + 1);
-      const sway = tierSway[tierIdx] || 0;
       nodes.push({
         x: Math.round(l.treeCx + sway + lx),
         y: Math.round(l.ground - ly + sag),
@@ -842,13 +854,29 @@ export function computeGarlandNodes(l, tierSway = [0, 0, 0, 0, 0, 0, 0]) {
 
 const PINE_RAMP = ["pineShadow", "pineDark", "pine", "pineHi", "pineTip", "filament"];
 
-export function renderGardenFrame(l, state = {}) {
+const SKY_HALO_BG = new Set([
+  "auroraHi",
+  "auroraMid",
+  "auroraDeep",
+  "auroraBlue",
+  "auroraViolet",
+  "star",
+  "star2",
+  "star3",
+  "starGold",
+]);
+
+function isSkyHaloTarget(cur) {
+  return !cur || SKY_HALO_BG.has(cur);
+}
+
+export function renderGardenFrame(l: any, state: any = {}, outKeys: Array<string | null> | null = null): Array<string | null> {
   const {
     night = true,
     time = 0,
     still = false,
     litOrnaments = [true, false, false, true, true, false, false, true, false, false, true, false],
-    tierSway = [0, 0, 0, 0, 0, 0, 0],
+    tierSway: rawTierSway = [0, 0, 0, 0, 0, 0, 0],
     giftsOpen = [false, false, false, false],
     stockingLit = false,
     houseWarm = true,
@@ -880,9 +908,11 @@ export function renderGardenFrame(l, state = {}) {
     hoveredWish = -1,
   } = state;
 
+  const tierSway = rawTierSway.map((v) => Math.round(v || 0));
   const { w, h, ground: G, treeCx } = l;
+  const totalCells = w * h;
   const totalOrnaments = ORNAMENT_SPECS.length;
-  const keys = new Array(w * h).fill(null);
+  const keys = outKeys && outKeys.length === totalCells ? outKeys.fill(null) : new Array(totalCells).fill(null);
 
   const set = (x, y, key) => {
     const xi = Math.round(x);
@@ -890,8 +920,10 @@ export function renderGardenFrame(l, state = {}) {
     if (xi >= 0 && xi < w && yi >= 0 && yi < h && key) keys[yi * w + xi] = key;
   };
   const get = (x, y) => {
-    if (x < 0 || x >= w || y < 0 || y >= h) return null;
-    return keys[y * w + x];
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    if (xi < 0 || xi >= w || yi < 0 || yi >= h) return null;
+    return keys[yi * w + xi];
   };
   const rect = (x, y, rw, rh, key) => {
     for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) set(x + i, y + j, key);
@@ -1319,14 +1351,20 @@ export function renderGardenFrame(l, state = {}) {
     ]) {
       const nd = garlandNodes[Math.min(garlandNodes.length - 1, Math.max(0, Math.round(uPos * (garlandNodes.length - 1))))];
       if (night && nd && (!still || fullBloom)) {
-        lightSources.push({ x: nd.x, y: nd.y, r: rad, boost: bst * waveGain });
+        lightSources.push({ x: nd.x, y: nd.y, r: rad, r2: rad * rad, boost: bst * waveGain });
       }
     }
     ORNAMENT_SPECS.forEach((o, idx) => {
       if (litOrnaments[idx]) {
         const sw = tierSway[o.tier] || 0;
-        lightSources.push({ x: treeCx + sw + o.dx, y: G - o.dy, r: 7, boost: 1.0 });
+        lightSources.push({ x: treeCx + sw + o.dx, y: G - o.dy, r: 7, r2: 49, boost: 1.0 });
       }
+    });
+
+    const rippleBands = ripples.map((rp) => {
+      const minR = Math.max(0, rp.r - 4.5);
+      const maxR = rp.r + 4.5;
+      return { x: rp.x, y: rp.y, r: rp.r, maxR, minR2: minR * minR, maxR2: maxR * maxR };
     });
 
     for (const tier of FIR_TIERS) {
@@ -1352,13 +1390,24 @@ export function renderGardenFrame(l, state = {}) {
           const underShadow = tier.id > 0 && p < 0.24 ? -0.62 : 0;
           let light = -normX * 0.44 + (0.44 - p * 0.34) + underShadow + (hash(x, y, 4) - 0.5) * 0.26;
 
-          for (const ls of lightSources) {
-            const dist = Math.hypot(x - ls.x, y - ls.y);
-            if (dist < ls.r) light += (1 - dist / ls.r) * ls.boost * 0.58;
+          for (let li = 0; li < lightSources.length; li++) {
+            const ls = lightSources[li];
+            const ldx = x - ls.x;
+            const ldy = y - ls.y;
+            if (ldx >= ls.r || ldx <= -ls.r || ldy >= ls.r || ldy <= -ls.r) continue;
+            const d2 = ldx * ldx + ldy * ldy;
+            if (d2 < ls.r2) light += (1 - Math.sqrt(d2) / ls.r) * ls.boost * 0.58;
           }
-          for (const rp of ripples) {
-            const rDist = Math.abs(Math.hypot(x - rp.x, y - rp.y) - rp.r);
-            if (rDist < 4.5) light += (1 - rDist / 4.5) * 1.45;
+          for (let ri = 0; ri < rippleBands.length; ri++) {
+            const rb = rippleBands[ri];
+            const rdx = x - rb.x;
+            const rdy = y - rb.y;
+            if (rdx >= rb.maxR || rdx <= -rb.maxR || rdy >= rb.maxR || rdy <= -rb.maxR) continue;
+            const d2 = rdx * rdx + rdy * rdy;
+            if (d2 > rb.minR2 && d2 < rb.maxR2) {
+              const rDist = Math.abs(Math.sqrt(d2) - rb.r);
+              if (rDist < 4.5) light += (1 - rDist / 4.5) * 1.45;
+            }
           }
 
           const dither = (x + y) % 2 === 1 ? 0.16 : -0.16;
@@ -1384,7 +1433,7 @@ export function renderGardenFrame(l, state = {}) {
     for (const n of garlandNodes) {
       const dGold = Math.min(Math.abs(n.u - headGold), 1 - Math.abs(n.u - headGold));
       const dIce = Math.min(Math.abs(n.u - headIce), 1 - Math.abs(n.u - headIce));
-      const dRuby = Math.min(Math.abs(n.u - headRuby), 1 - Math.abs(n.u - headRuby));
+      const dRuby = Math.max(0, Math.min(Math.abs(n.u - headRuby), 1 - Math.abs(n.u - headRuby)));
       const cGold = Math.max(0, 1 - dGold * (fullBloom ? 3.0 : 5.8)) * (still && !fullBloom ? 0.55 : waveGain);
       const cIce = Math.max(0, 1 - dIce * (fullBloom ? 3.4 : 6.4)) * (still && !fullBloom ? 0.5 : waveGain);
       const cRuby = Math.max(0, 1 - dRuby * (fullBloom ? 4.2 : 7.5)) * (still && !fullBloom ? 0.4 : waveGain * 0.85);
@@ -1392,14 +1441,16 @@ export function renderGardenFrame(l, state = {}) {
 
       if (peak > 0.2 && night) {
         const rad = fullBloom ? 4 : 3;
+        const rad2 = rad * rad;
         for (let oy = -rad; oy <= rad; oy++) {
           for (let ox = -rad; ox <= rad; ox++) {
-            const dist = Math.hypot(ox, oy);
-            if (dist > rad || dist < 1) continue;
+            const d2 = ox * ox + oy * oy;
+            if (d2 > rad2 || d2 < 1) continue;
+            const dist = Math.sqrt(d2);
             const falloff = (1 - dist / (rad + 0.5)) * peak * streamStrength;
             if (falloff > (BAYER4[(n.y + oy) & 3][(n.x + ox) & 3] + 0.5) / 16) {
               const cur = get(n.x + ox, n.y + oy);
-              if (!cur || cur === "hill" || cur === "midRidge" || cur === "farPeak" || cur.startsWith("aurora") || cur.startsWith("star")) {
+              if (isSkyHaloTarget(cur) || cur === "hill" || cur === "midRidge" || cur === "farPeak") {
                 set(
                   n.x + ox,
                   n.y + oy,
@@ -1470,15 +1521,17 @@ export function renderGardenFrame(l, state = {}) {
     const starY = l.star.y;
     if (night) {
       const haloR = fullBloom ? 16 : 10;
+      const haloR2 = haloR * haloR;
       for (let oy = -haloR; oy <= haloR; oy++) {
         for (let ox = -haloR; ox <= haloR; ox++) {
-          const dist = Math.hypot(ox, oy);
-          if (dist > haloR || dist < 2) continue;
+          const d2 = ox * ox + oy * oy;
+          if (d2 > haloR2 || d2 < 4) continue;
+          const dist = Math.sqrt(d2);
           const ringBoost = fullBloom && Math.abs(dist - 11) < 1.6 ? 0.35 : 0;
           const v = (1 - dist / haloR) * (fullBloom ? 0.92 : 0.5) + ringBoost;
           if (v > (BAYER4[(starY + oy) & 3][(starX + ox) & 3] + 0.5) / 16) {
             const cur = get(starX + ox, starY + oy);
-            if (!cur || cur.startsWith("aurora") || cur.startsWith("star")) {
+            if (isSkyHaloTarget(cur)) {
               set(starX + ox, starY + oy, v > 0.52 ? "amberHaloMid" : "amberHalo");
             }
           }
@@ -1579,7 +1632,8 @@ export function renderGardenFrame(l, state = {}) {
     set(px + 2, G, "snowShade");
   }
   {
-    const pose = cat.pose || "idle";
+    const rawPose = cat.pose || "idle";
+    const pose = POSES[rawPose] ? rawPose : rawPose === "walkA" ? "walk1" : rawPose === "walkB" ? "walk2" : "idle";
     const lift = (pose === "sleep" ? 2 : 0) + Math.round(cat.jumpY || 0);
     const cx = Math.round(cat.x);
     const cy = G - FEET[pose] - lift;
@@ -1620,15 +1674,17 @@ export function renderGardenFrame(l, state = {}) {
     if (ly < -10 || ly > G - 8) continue;
     if (night) {
       const hRad = sz === "sm" ? 3 : sz === "md" ? 5 : 6;
+      const hRad2 = hRad * hRad;
       const cxOff = sz === "sm" ? 1 : sz === "md" ? 2 : 3;
       for (let oy = -hRad; oy <= hRad; oy++) {
         for (let ox = -hRad; ox <= hRad; ox++) {
-          const dist = Math.hypot(ox, oy);
-          if (dist > hRad || dist < 1.5) continue;
+          const d2 = ox * ox + oy * oy;
+          if (d2 > hRad2 || d2 < 2.25) continue;
+          const dist = Math.sqrt(d2);
           const v = (1 - dist / (hRad + 0.5)) * (sz === "sm" ? 0.45 : 0.68);
           if (v > (BAYER4[(ly + cxOff + oy) & 3][(lx + cxOff + ox) & 3] + 0.5) / 16) {
             const cur = get(lx + cxOff + ox, ly + cxOff + oy);
-            if (!cur || cur.startsWith("aurora") || cur.startsWith("star")) {
+            if (isSkyHaloTarget(cur)) {
               set(lx + cxOff + ox, ly + cxOff + oy, v > 0.38 ? "amberHaloMid" : "amberHalo");
             }
           }
@@ -1737,15 +1793,31 @@ export function renderGardenFrame(l, state = {}) {
   }
 
   for (const rp of ripples) {
+    const rpAlpha =
+      typeof rp.alpha === "number" && Number.isFinite(rp.alpha)
+        ? rp.alpha
+        : rp.maxR > 0
+          ? Math.max(0, (1 - rp.r / rp.maxR) * 0.95)
+          : 0.9;
+    if (rpAlpha <= 0) continue;
     const minX = Math.max(0, Math.floor(rp.x - rp.r - 3));
     const maxX = Math.min(w - 1, Math.ceil(rp.x + rp.r + 3));
     const minY = Math.max(0, Math.floor(rp.y - rp.r - 3));
     const maxY = Math.min(G - 1, Math.ceil(rp.y + rp.r + 3));
+    const innerR = Math.max(0, rp.r - 2.2);
+    const outerR = rp.r + 2.2;
+    const innerR2 = innerR * innerR;
+    const outerR2 = outerR * outerR;
     for (let y = minY; y <= maxY; y++) {
+      const dy = y - rp.y;
+      const dy2 = dy * dy;
       for (let x = minX; x <= maxX; x++) {
-        const d = Math.abs(Math.hypot(x - rp.x, y - rp.y) - rp.r);
+        const dx = x - rp.x;
+        const d2 = dx * dx + dy2;
+        if (d2 <= innerR2 || d2 >= outerR2) continue;
+        const d = Math.abs(Math.sqrt(d2) - rp.r);
         if (d < 2.2) {
-          const v = (1 - d / 2.2) * rp.alpha;
+          const v = (1 - d / 2.2) * rpAlpha;
           if (v > (BAYER4[y & 3][x & 3] + 0.5) / 16) {
             set(x, y, v > 0.6 ? "filament" : "starGold");
           }
