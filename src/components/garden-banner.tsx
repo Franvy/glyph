@@ -1,4 +1,18 @@
 import { useEffect, useRef } from "react";
+import {
+  CANDY_CANE_CHARM,
+  christmasDecor,
+  christmasSnow,
+  launchSleigh,
+  milkPlateBox,
+  SANTA_CAP,
+  SANTA_CAP_TOP,
+  SLEIGH_FOR,
+  type StarlightSleigh,
+  stockingBox,
+  treeStarBox,
+  wreathBox,
+} from "@/lib/garden/christmas";
 import { CANDY, decorations, ghostFrame, HAT_TOP, pumpkinBoxes, summonGhost, WITCH_HAT, type Ghost } from "@/lib/garden/halloween";
 import {
   calendarBox,
@@ -79,6 +93,86 @@ import {
   winterSolsticeDecor,
   wintersweetBox,
 } from "@/lib/garden/winter-terms";
+import {
+  APRICOT_BLOSSOM_TOKEN,
+  bambooShootsBox,
+  dumplingPlatterBox,
+  EAST_BREEZE_FOR,
+  type EastBreeze,
+  EVE_CRACKERS,
+  EVE_SCARF,
+  EVE_SCARF_ROW,
+  eveCrackerAt,
+  eveCrackerBox,
+  FUDAI_TOKEN,
+  GEESE_FOR,
+  kumquatPotBox,
+  launchEastBreeze,
+  launchSkyLantern,
+  launchWildGeese,
+  LION_COLLAR,
+  LION_COLLAR_ROW,
+  LION_HOOD,
+  LION_HOOD_TOP,
+  LOTUS_CAPE,
+  LOTUS_CAPE_ROW,
+  lunarNewYearDecor,
+  MAX_SKY_LANTERNS,
+  newYearsEveDecor,
+  paperUmbrellaBox,
+  rainBasinBox,
+  rainWaterDecor,
+  rainWaterMist,
+  SKY_LANTERN_FOR,
+  type SkyLantern,
+  SPRING_COLLAR,
+  SPRING_COLLAR_ROW,
+  SPRING_ROLL_TOKEN,
+  springOxBox,
+  springPlateBox,
+  startOfSpringDecor,
+  swallowKiteBox,
+  UMBRELLA_TWIRL_FOR,
+  type WildGeese,
+  YASUI_HONGBAO_TOKEN,
+} from "@/lib/garden/spring-terms";
+import {
+  awakeningDecor,
+  burrowBox,
+  carouselLanternBox,
+  KOI_LANTERN_FOR,
+  type KoiLantern,
+  LANTERN_COLLAR,
+  LANTERN_COLLAR_ROW,
+  lanternDecor,
+  launchKoiLantern,
+  launchSpringBolt,
+  launchSwallows,
+  lotusCandleBox,
+  orioleBox,
+  PEACH_COLLAR,
+  PEACH_COLLAR_ROW,
+  PEAR_TOKEN,
+  pearDishBox,
+  qingmingDecor,
+  qingmingMist,
+  QINGTUAN_TOKEN,
+  qingtuanDishBox,
+  quietLanternBox,
+  rabbitLanternBox,
+  riddleLanternBox,
+  SPRING_BOLT_COOLDOWN,
+  SPRING_BOLT_FOR,
+  type SpringBolt,
+  type SpringSwallows,
+  SWALLOWS_FOR,
+  SWING_FOR,
+  thunderCloudBox,
+  treeSwingBox,
+  WILLOW_COLLAR,
+  WILLOW_COLLAR_ROW,
+  YUANXIAO_TOKEN,
+} from "@/lib/garden/spring-festivals";
 import { burstSound, dropSound, lampSound, petSound, popSound, skySound, yarnSound } from "@/components/garden-sound";
 import { type Cat, newCat, poseOf, rainWalk, step } from "@/lib/garden/meiqiu";
 import { tonightsPhase } from "@/lib/garden/moon";
@@ -90,13 +184,7 @@ import { gardenRituals, RITUAL_HEIGHT, RITUAL_WIDTH, ritualArt, ritualFrame, typ
 import {
   BURST_FOR,
   burst,
-  CRACKERS,
-  crackerAt,
-  crackerBox,
-  crackers,
   type Firework,
-  HONGBAO,
-  SCARF_ROW,
   type SceneName,
   sceneSpots,
   weather,
@@ -263,9 +351,55 @@ interface Garden {
   hawthorns: HawthornCount;
   pluckGlintUntil: number;
   coldGust: ColdGust | null;
+  // Start of Spring
+  kiteLofted: boolean;
+  kiteBorn: number | null;
+  oxSprouted: boolean;
+  oxNodUntil: number;
+  eastBreeze: EastBreeze | null;
+  // New Year's Eve
+  platterWarm: boolean;
+  // Lunar New Year (正月初一)
+  skyLanterns: SkyLantern[];
+  potSwayUntil: number;
+  // Rain Water
+  shootsSprouted: boolean;
+  umbrellaTwirlBorn: number | null;
+  wildGeese: WildGeese | null;
+  // Lantern Festival (正月十五)
+  rabbitPulled: boolean;
+  koiLantern: KoiLantern | null;
+  // Awakening of Insects (惊蛰)
+  bugsAwake: boolean;
+  orioleChirpUntil: number;
+  springBolt: SpringBolt | null;
+  peachPetals: FallingPetal[];
+  // Qingming (清明)
+  lanternWarm: boolean;
+  swingBorn: number | null;
+  springSwallows: SpringSwallows | null;
+  paulowniaPetals: FallingPetal[];
+  // Christmas (圣诞节 · Dec 25)
+  christmasLit: boolean;
+  sleigh: StarlightSleigh | null;
 }
 
 const nightOf = (theme: Theme) => theme === "dark";
+
+function isCustomTokenScene(scene: SceneName) {
+  return (
+    isWinterTerm(scene) ||
+    scene === "new-year" ||
+    scene === "start-of-spring" ||
+    scene === "new-years-eve" ||
+    scene === "spring" ||
+    scene === "rain-water" ||
+    scene === "lantern" ||
+    scene === "awakening-of-insects" ||
+    scene === "qingming" ||
+    scene === "christmas"
+  );
+}
 
 function hits(g: Garden, night = false) {
   const p = g.pointer;
@@ -289,6 +423,26 @@ function hits(g: Garden, night = false) {
       hawthornPost: false,
       broom: false,
       steamer: false,
+      kite: false,
+      springOx: false,
+      springPlate: false,
+      dumplingPlatter: false,
+      kumquatPot: false,
+      paperUmbrella: false,
+      rainBasin: false,
+      bambooShoots: false,
+      rabbitLantern: false,
+      riddleLantern: false,
+      carouselLantern: false,
+      lotusCandle: false,
+      oriole: false,
+      burrow: false,
+      pearDish: false,
+      thunderCloud: false,
+      quietLantern: false,
+      treeSwing: false,
+      qingtuanDish: false,
+      christmasProp: false,
       house: false,
       grass: false,
       sky: false,
@@ -318,6 +472,33 @@ function hits(g: Garden, night = false) {
   const onHawthornPost = g.scene === "major-cold" && !onCat && inBox(hawthornPostBox(l));
   const onBroom = g.scene === "major-cold" && !onCat && !onHawthornPost && inBox(broomBox(l));
   const onSteamer = g.scene === "major-cold" && !onCat && !onHawthornPost && !onBroom && inBox(steamerBox(l));
+  const onKite = g.scene === "start-of-spring" && !onCat && inBox(swallowKiteBox(l, g.kiteLofted));
+  const onSpringOx = g.scene === "start-of-spring" && !onCat && !onKite && inBox(springOxBox(l));
+  const onSpringPlate = g.scene === "start-of-spring" && !onCat && !onKite && !onSpringOx && inBox(springPlateBox(l));
+  const onCrackers = g.scene === "new-years-eve" && !onCat && g.popped < EVE_CRACKERS && inBox(eveCrackerBox(l));
+  const onDumplingPlatter = g.scene === "new-years-eve" && !onCat && !onCrackers && inBox(dumplingPlatterBox(l));
+  const onKumquatPot = g.scene === "spring" && !onCat && inBox(kumquatPotBox(l));
+  const onPaperUmbrella = g.scene === "rain-water" && !onCat && inBox(paperUmbrellaBox(l));
+  const onRainBasin = g.scene === "rain-water" && !onCat && !onPaperUmbrella && inBox(rainBasinBox(l));
+  const onBambooShoots = g.scene === "rain-water" && !onCat && !onPaperUmbrella && !onRainBasin && inBox(bambooShootsBox(l));
+  const onRabbitLantern = g.scene === "lantern" && !onCat && inBox(rabbitLanternBox(l, g.rabbitPulled));
+  const onRiddleLantern = g.scene === "lantern" && !onCat && !onRabbitLantern && inBox(riddleLanternBox(l));
+  const carBox = g.scene === "lantern" ? carouselLanternBox(l) : null;
+  const onCarouselLantern =
+    g.scene === "lantern" && !onCat && !onRabbitLantern && !onRiddleLantern && carBox !== null && inBox(carBox);
+  const onLotusCandle =
+    g.scene === "lantern" && !onCat && !onRabbitLantern && !onRiddleLantern && !onCarouselLantern && inBox(lotusCandleBox(l));
+  const onOriole = g.scene === "awakening-of-insects" && !onCat && inBox(orioleBox(l));
+  const onBurrow = g.scene === "awakening-of-insects" && !onCat && !onOriole && inBox(burrowBox(l));
+  const onPearDish = g.scene === "awakening-of-insects" && !onCat && !onOriole && !onBurrow && inBox(pearDishBox(l));
+  const onQuietLantern = g.scene === "qingming" && !onCat && inBox(quietLanternBox(l));
+  const swingBox = g.scene === "qingming" ? treeSwingBox(l) : null;
+  const onTreeSwing = g.scene === "qingming" && !onCat && !onQuietLantern && swingBox !== null && inBox(swingBox);
+  const onQingtuanDish = g.scene === "qingming" && !onCat && !onQuietLantern && !onTreeSwing && inBox(qingtuanDishBox(l));
+  const onChristmasProp =
+    g.scene === "christmas" &&
+    !onCat &&
+    (inBox(treeStarBox(l)) || inBox(stockingBox(l, g.christmasLit)) || inBox(wreathBox(l)) || inBox(milkPlateBox(l)));
   const blocked =
     onCat ||
     onPumpkin ||
@@ -334,10 +515,29 @@ function hits(g: Garden, night = false) {
     onNarcissus ||
     onHawthornPost ||
     onBroom ||
-    onSteamer;
+    onSteamer ||
+    onKite ||
+    onSpringOx ||
+    onSpringPlate ||
+    onCrackers ||
+    onDumplingPlatter ||
+    onKumquatPot ||
+    onPaperUmbrella ||
+    onRainBasin ||
+    onBambooShoots ||
+    onRabbitLantern ||
+    onRiddleLantern ||
+    onCarouselLantern ||
+    onLotusCandle ||
+    onOriole ||
+    onBurrow ||
+    onPearDish ||
+    onQuietLantern ||
+    onTreeSwing ||
+    onQingtuanDish ||
+    onChristmasProp;
   const onHouse = !blocked && inside(l.house.x, l.house.top, l.house.w, l.ground - l.house.top);
-  const box = g.scene === "spring" && g.popped < CRACKERS ? crackerBox(l) : null;
-  const onCrackers = !!box && inside(box.x, box.y, box.w, box.h);
+  const onThunderCloud = !blocked && !onHouse && g.scene === "awakening-of-insects" && inBox(thunderCloudBox(l));
   return {
     cat: onCat,
     pumpkin: onPumpkin,
@@ -356,6 +556,26 @@ function hits(g: Garden, night = false) {
     hawthornPost: onHawthornPost,
     broom: onBroom,
     steamer: onSteamer,
+    kite: onKite,
+    springOx: onSpringOx,
+    springPlate: onSpringPlate,
+    dumplingPlatter: onDumplingPlatter,
+    kumquatPot: onKumquatPot,
+    paperUmbrella: onPaperUmbrella,
+    rainBasin: onRainBasin,
+    bambooShoots: onBambooShoots,
+    rabbitLantern: onRabbitLantern,
+    riddleLantern: onRiddleLantern,
+    carouselLantern: onCarouselLantern,
+    lotusCandle: onLotusCandle,
+    oriole: onOriole,
+    burrow: onBurrow,
+    pearDish: onPearDish,
+    thunderCloud: onThunderCloud,
+    quietLantern: onQuietLantern,
+    treeSwing: onTreeSwing,
+    qingtuanDish: onQingtuanDish,
+    christmasProp: onChristmasProp,
     house: onHouse,
     grass: !blocked && !onHouse && !onRack && p.y >= l.ground - 8,
     sky: !blocked && !onHouse && p.y < l.ground - 18,
@@ -420,6 +640,26 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
     } else if (scene === "major-cold") {
       windowOn = night || lit || g.frostSwept;
       warm = g.frostSwept ? "cream" : "amber";
+    } else if (scene === "start-of-spring") {
+      windowOn = night || lit;
+      warm = "amber";
+    } else if (scene === "new-years-eve") {
+      // 除夕守岁: all-night reunion lamps burn warm cream.
+      windowOn = night || lit || g.platterWarm;
+      warm = night || g.platterWarm ? "cream" : "amber";
+    } else if (scene === "spring" || scene === "rain-water" || scene === "lantern") {
+      windowOn = night || lit;
+      warm = "amber";
+    } else if (scene === "awakening-of-insects") {
+      const boltLit = g.springBolt !== null && !still && time - g.springBolt.born < SPRING_BOLT_FOR;
+      windowOn = night || lit;
+      warm = boltLit ? "cream" : "amber";
+    } else if (scene === "qingming") {
+      windowOn = night || lit || g.lanternWarm;
+      warm = g.lanternWarm ? "cream" : "amber";
+    } else if (scene === "christmas") {
+      windowOn = night || lit || g.christmasLit;
+      warm = g.christmasLit ? "cream" : "amber";
     }
     for (const [x, y, key] of windows(l, windowOn, warm)) put(x, y, key);
     if (scene === "storm") {
@@ -521,15 +761,86 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
     );
   }
 
-  if (scene === "spring") {
-    sprite(crackers(l, g.popped), 0, 0, false, 0);
+  if (scene === "start-of-spring") {
+    sprite(
+      startOfSpringDecor(
+        l,
+        night,
+        time,
+        { kiteLofted: g.kiteLofted, kiteBorn: g.kiteBorn, oxSprouted: g.oxSprouted, oxNodUntil: g.oxNodUntil, breeze: g.eastBreeze },
+        still,
+      ),
+      0,
+      0,
+      false,
+      0,
+    );
+  }
+  if (scene === "new-years-eve") {
+    sprite(newYearsEveDecor(l, night, time, { popped: g.popped, platterWarm: g.platterWarm }, still), 0, 0, false, 0);
     for (const t of g.trails) {
       put(t.x, t.y, "spark");
       for (let i = 1; i <= 3; i++) put(t.x, t.y + i * 2, i === 1 ? "gold" : "brass");
     }
     for (const fw of g.fireworks) sprite(burst(fw, time), 0, 0, false, 0);
-    // Reduced motion: one burst, at its full stage.
-    if (still && night) sprite(burst({ x: Math.round(l.w * 0.42), y: 14, born: 0, color: "red" }, 0.6), 0, 0, false, 0);
+    // Reduced motion at night: one celebratory Eve burst at its full stage.
+    if (still && night && g.fireworks.length === 0) {
+      sprite(burst({ x: Math.round(l.w * 0.42), y: 14, born: 0, color: "red" }, 0.6), 0, 0, false, 0);
+    }
+  }
+  if (scene === "spring") {
+    sprite(lunarNewYearDecor(l, night, time, { lanterns: g.skyLanterns, potSwayUntil: g.potSwayUntil }, still), 0, 0, false, 0);
+  }
+  if (scene === "rain-water") {
+    sprite(
+      rainWaterDecor(
+        l,
+        night,
+        time,
+        { sprouted: g.shootsSprouted, twirlBorn: g.umbrellaTwirlBorn, geese: g.wildGeese },
+        still,
+      ),
+      0,
+      0,
+      false,
+      0,
+    );
+  }
+  if (scene === "lantern") {
+    sprite(lanternDecor(l, night, time, { pulled: g.rabbitPulled, koi: g.koiLantern }, still), 0, 0, false, 0);
+  }
+  if (scene === "awakening-of-insects") {
+    sprite(
+      awakeningDecor(
+        l,
+        night,
+        time,
+        { bugsAwake: g.bugsAwake, chirpUntil: g.orioleChirpUntil, bolt: g.springBolt, petals: g.peachPetals },
+        still,
+      ),
+      0,
+      0,
+      false,
+      0,
+    );
+  }
+  if (scene === "qingming") {
+    sprite(
+      qingmingDecor(
+        l,
+        night,
+        time,
+        { lanternWarm: g.lanternWarm, swingBorn: g.swingBorn, swallows: g.springSwallows, petals: g.paulowniaPetals },
+        still,
+      ),
+      0,
+      0,
+      false,
+      0,
+    );
+  }
+  if (scene === "christmas") {
+    sprite(christmasDecor(l, night, time, { lit: g.christmasLit, sleigh: g.sleigh }, still), 0, 0, false, 0);
   }
 
   // Flowers lean one cell while something brushes past them.
@@ -542,15 +853,18 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
     put(f.x + lean, top, "petalC");
   }
 
-  // Yarn (or compact snowball in Major Snow): a 6-cell ball whose strands turn as it rolls.
+  // Yarn (snowball in Major Snow; lucky golden kumquat in Lunar New Year): a 6-cell ball whose marks turn as it rolls.
   const yx = Math.round(g.yarn.x);
   const yy = G - 6;
-  const ballMain: Key = scene === "major-snow" ? "snow" : "g3";
-  const ballMark: Key = scene === "major-snow" ? "ice" : "g4";
+  const ballMain: Key = scene === "major-snow" ? "snow" : scene === "spring" ? "kumquat" : "g3";
+  const ballMark: Key = scene === "major-snow" ? "ice" : scene === "spring" ? "kumquatShade" : "g4";
   for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) if ((x - 2.5) ** 2 + (y - 2.5) ** 2 <= 8) put(yx + x, yy + y, ballMain);
   const turn = Math.floor(g.yarn.x / 2) % 2;
   for (const [x, y] of turn ? [[1, 1], [2, 2], [3, 3], [4, 2], [1, 4]] : [[4, 1], [3, 2], [2, 3], [1, 2], [4, 4]]) put(yx + x, yy + y, ballMark);
-  if (scene !== "major-snow") {
+  if (scene === "spring") {
+    put(yx + 2, yy - 1, "kumquatLeafHi");
+    put(yx + 3, yy - 1, "kumquatLeaf");
+  } else if (scene !== "major-snow") {
     const away = g.yarn.to >= g.yarn.from ? -1 : 1;
     for (let i = 0; i < 10; i++) put(yx + (away < 0 ? -1 - i : 6 + i), G - 1 - (i % 4 === 1 || i % 4 === 2 ? 1 : 0), "g4");
   }
@@ -565,7 +879,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
     }
   }
 
-  if (scene === "clear" || scene === "cloudy" || scene === "fog" || scene === "spring") {
+  if (scene === "clear" || scene === "cloudy" || scene === "fog") {
     const bx = l.spots.butterfly;
     const by = Math.max(6, G - 30 + Math.sin(time * 1.3) * 6);
     sprite(BUTTERFLY[Math.floor(time * 5) % 2], bx, by, false, 5);
@@ -606,13 +920,27 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
     }
     sprite(POSES[pose], Math.round(cat.x), oy, cat.dir === 1);
     if (walk) sprite(RAIN_UMBRELLA, Math.round(cat.x), G - 21, cat.dir === 1);
+    if (scene === "start-of-spring") {
+      sprite(SPRING_COLLAR, Math.round(cat.x) + 1, oy + SPRING_COLLAR_ROW[pose], cat.dir === 1, 12);
+    }
+    if (scene === "new-years-eve") {
+      sprite(EVE_SCARF, Math.round(cat.x) + 1, oy + EVE_SCARF_ROW[pose], cat.dir === 1, 12);
+    }
     if (scene === "spring") {
-      // A red scarf with a gold bell.
-      const r = SCARF_ROW[pose];
-      const scarf: Pixel[] = [];
-      for (let x = 1; x <= 12; x++) scarf.push([x, r, "red"]);
-      scarf.push([6, r + 1, "gold"], [11, r + 1, "red"]);
-      sprite(scarf, Math.round(cat.x), oy, cat.dir === 1);
+      sprite(LION_HOOD, Math.round(cat.x), oy + LION_HOOD_TOP[pose], cat.dir === 1, 14);
+      sprite(LION_COLLAR, Math.round(cat.x) + 1, oy + LION_COLLAR_ROW[pose], cat.dir === 1, 12);
+    }
+    if (scene === "rain-water") {
+      sprite(LOTUS_CAPE, Math.round(cat.x), oy + LOTUS_CAPE_ROW[pose], cat.dir === 1, 14);
+    }
+    if (scene === "lantern") {
+      sprite(LANTERN_COLLAR, Math.round(cat.x) + 1, oy + LANTERN_COLLAR_ROW[pose], cat.dir === 1, 12);
+    }
+    if (scene === "awakening-of-insects") {
+      sprite(PEACH_COLLAR, Math.round(cat.x) + 1, oy + PEACH_COLLAR_ROW[pose], cat.dir === 1, 12);
+    }
+    if (scene === "qingming") {
+      sprite(WILLOW_COLLAR, Math.round(cat.x) + 1, oy + WILLOW_COLLAR_ROW[pose], cat.dir === 1, 12);
     }
     if (scene === "halloween") sprite(WITCH_HAT, Math.round(cat.x) + 2, oy + HAT_TOP[pose], cat.dir === 1, 12);
     if (scene === "minor-snow") {
@@ -630,6 +958,9 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
     }
     if (scene === "new-year") {
       sprite(PARTY_HAT, Math.round(cat.x) + 2, oy + PARTY_HAT_TOP[pose], cat.dir === 1, 10);
+    }
+    if (scene === "christmas") {
+      sprite(SANTA_CAP, Math.round(cat.x) + 2, oy + SANTA_CAP_TOP[pose], cat.dir === 1, 12);
     }
     if (scene === "minor-cold") {
       sprite(FLEECE_CAPELET, Math.round(cat.x), oy + CAPELET_ROW[pose], cat.dir === 1, 14);
@@ -654,7 +985,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
       ctx.globalAlpha = 1;
       continue;
     }
-    if (isWinterTerm(scene) || scene === "new-year") {
+    if (isCustomTokenScene(scene)) {
       ctx.globalAlpha = still ? 1 : Math.min(1, (0.9 - h.age) / 0.25);
       const liftY = still ? 0 : Math.floor((h.age / 0.9) * 5);
       if (scene === "minor-snow") sprite(PERSIMMON_CAKE_TOKEN, h.x - 1, h.y - liftY, false, 8);
@@ -662,20 +993,21 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
       else if (scene === "winter-solstice") sprite(TANGYUAN_SPOON_TOKEN, h.x - 2, h.y - liftY, false, 9);
       else if (scene === "new-year") sprite(STARBURST_CHARM, h.x - 2, h.y - liftY, false, 9);
       else if (scene === "minor-cold") sprite(ROASTED_CHESTNUT_TOKEN, h.x - 2, h.y - liftY, false, 9);
-      else sprite(HAWTHORN_SKEWER_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "major-cold") sprite(HAWTHORN_SKEWER_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "start-of-spring") sprite(SPRING_ROLL_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "new-years-eve") sprite(YASUI_HONGBAO_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "spring") sprite(FUDAI_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "rain-water") sprite(APRICOT_BLOSSOM_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "lantern") sprite(YUANXIAO_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "awakening-of-insects") sprite(PEAR_TOKEN, h.x - 2, h.y - liftY, false, 9);
+      else if (scene === "christmas") sprite(CANDY_CANE_CHARM, h.x - 2, h.y - liftY, false, 9);
+      else sprite(QINGTUAN_TOKEN, h.x - 2, h.y - liftY, false, 9);
       ctx.globalAlpha = 1;
       continue;
     }
     if (h.age > 0.9 && Math.floor(h.age * 10) % 2 === 0) continue;
     const y = h.y - h.age * 5;
-    if (scene === "spring") {
-      // A 红包 in place of the heart, with two gold sparks.
-      sprite(HONGBAO, h.x, y, false, 5);
-      if (Math.floor(h.age * 8) % 2 === 0) {
-        put(h.x - 2, y + 1, "gold");
-        put(h.x + 6, y - 1, "gold");
-      }
-    } else sprite(HEART, h.x, y, false, 5);
+    sprite(HEART, h.x, y, false, 5);
   }
 
   if (scene === "halloween" && g.ghost) {
@@ -703,6 +1035,9 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
 
   sprite(sky.front, 0, 0, false, 0);
   if (scene === "minor-snow") sprite(minorSnowGraupel(l, night, time, still), 0, 0, false, 0);
+  if (scene === "rain-water") sprite(rainWaterMist(l, time, still), 0, 0, false, 0);
+  if (scene === "qingming") sprite(qingmingMist(l, time, still), 0, 0, false, 0);
+  if (scene === "christmas") sprite(christmasSnow(l, night, time, still), 0, 0, false, 0);
   if (scene === "major-snow") {
     sprite(majorSnowFlakes(l, time, g.snowFlurryUntil, still), 0, 0, false, 0);
     if (!still && time < g.snowPuffUntil) {
@@ -855,6 +1190,37 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         hawthorns: sameScene?.hawthorns ?? 3,
         pluckGlintUntil: 0,
         coldGust: null,
+        // Start of Spring
+        kiteLofted: sameScene?.kiteLofted ?? false,
+        kiteBorn: null,
+        oxSprouted: sameScene?.oxSprouted ?? false,
+        oxNodUntil: 0,
+        eastBreeze: null,
+        // New Year's Eve
+        platterWarm: sameScene?.platterWarm ?? false,
+        // Lunar New Year (正月初一)
+        skyLanterns: [],
+        potSwayUntil: 0,
+        // Rain Water
+        shootsSprouted: sameScene?.shootsSprouted ?? false,
+        umbrellaTwirlBorn: null,
+        wildGeese: null,
+        // Lantern Festival (正月十五)
+        rabbitPulled: sameScene?.rabbitPulled ?? false,
+        koiLantern: null,
+        // Awakening of Insects (惊蛰)
+        bugsAwake: sameScene?.bugsAwake ?? false,
+        orioleChirpUntil: 0,
+        springBolt: null,
+        peachPetals: [],
+        // Qingming (清明)
+        lanternWarm: sameScene?.lanternWarm ?? false,
+        swingBorn: null,
+        springSwallows: null,
+        paulowniaPetals: [],
+        // Christmas (transient sleigh clears on scene change)
+        christmasLit: sameScene?.christmasLit ?? still,
+        sleigh: null,
       };
       g.cat = { ...g.cat, x: Math.min(g.cat.x, l.spots.maxX) };
       gardenRef.current = g;
@@ -875,6 +1241,11 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       hearth: wrap.querySelector<HTMLElement>('[data-garden-action="hearth"]'),
       calendar: wrap.querySelector<HTMLElement>('[data-garden-action="calendar"]'),
       sweep: wrap.querySelector<HTMLElement>('[data-garden-action="sweep"]'),
+      kite: wrap.querySelector<HTMLElement>('[data-garden-action="kite"]'),
+      platter: wrap.querySelector<HTMLElement>('[data-garden-action="platter"]'),
+      rabbit: wrap.querySelector<HTMLElement>('[data-garden-action="rabbit"]'),
+      quietLantern: wrap.querySelector<HTMLElement>('[data-garden-action="quiet-lantern"]'),
+      christmasTree: wrap.querySelector<HTMLElement>('[data-garden-action="christmas-tree"]'),
     };
     const setPressed = (btn: HTMLElement | null, pressed: boolean) => {
       if (!btn) return;
@@ -921,6 +1292,26 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       setData("frostSwept", String(g.frostSwept));
       setData("hawthorns", String(g.hawthorns));
       setPressed(pressedButtons.sweep, g.frostSwept);
+      setData("kiteLofted", String(g.kiteLofted));
+      setData("oxSprouted", String(g.oxSprouted));
+      setPressed(pressedButtons.kite, g.kiteLofted);
+      setData("platterWarm", String(g.platterWarm));
+      setPressed(pressedButtons.platter, g.platterWarm);
+      setData("skyLanterns", String(g.skyLanterns.length));
+      setData("shootsSprouted", String(g.shootsSprouted));
+      setData("umbrellaTwirl", String(g.umbrellaTwirlBorn !== null && (still || g.time - g.umbrellaTwirlBorn < UMBRELLA_TWIRL_FOR)));
+      setData("wildGeese", String(!!g.wildGeese && (still || g.time - g.wildGeese.born < GEESE_FOR)));
+      setData("rabbitPulled", String(g.rabbitPulled));
+      setPressed(pressedButtons.rabbit, g.rabbitPulled);
+      setData("koiLantern", String(!!g.koiLantern && (still || g.time - g.koiLantern.born < KOI_LANTERN_FOR)));
+      setData("bugsAwake", String(g.bugsAwake));
+      setData("springBolt", String(!!g.springBolt && (still || g.time - g.springBolt.born < SPRING_BOLT_FOR)));
+      setData("lanternWarm", String(g.lanternWarm));
+      setPressed(pressedButtons.quietLantern, g.lanternWarm);
+      setData("springSwallows", String(!!g.springSwallows && (still || g.time - g.springSwallows.born < SWALLOWS_FOR)));
+      setData("christmasLit", String(g.christmasLit));
+      setPressed(pressedButtons.christmasTree, g.christmasLit);
+      setData("sleigh", String(!!g.sleigh && (still || g.time - g.sleigh.born < SLEIGH_FOR)));
       setData("catX", String(Math.round((g.cat.x + 8) * CELL)));
       setData("catY", String(Math.round((g.l.ground - 6) * CELL)));
       if (g.activity) {
@@ -1065,22 +1456,25 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         if (g.sweepBorn !== null && g.time - g.sweepBorn >= SWEEP_DUST_FOR) g.sweepBorn = null;
         if (g.coldGust && g.time - g.coldGust.born >= COLD_GUST_FOR) g.coldGust = null;
       }
-
-      if (scene === "spring") {
+      if (scene === "start-of-spring") {
+        if (g.kiteBorn !== null && g.time - g.kiteBorn >= 0.8) g.kiteBorn = null;
+        if (g.eastBreeze && g.time - g.eastBreeze.born >= EAST_BREEZE_FOR) g.eastBreeze = null;
+      }
+      if (scene === "new-years-eve") {
         // 鞭炮: one cracker every 2 frames, from the bottom up. 煤球 runs to the house side.
-        if (hit.crackers && g.nextPop === null && g.popped < CRACKERS) {
+        if (hit.crackers && g.nextPop === null && g.popped < EVE_CRACKERS) {
           g.nextPop = g.time;
           g.cat = { ...g.cat, mode: "chase", goal: "wander", target: l.spots.maxX, dir: 1 };
         }
         while (g.nextPop !== null && g.time >= g.nextPop) {
-          const at = crackerAt(l, g.popped);
+          const at = eveCrackerAt(l, g.popped);
           g.puffs.push({ ...at, age: 0, smoke: false }, { ...at, age: 0, smoke: true });
           popSound(pan(at.x));
           for (let i = 0; i < 3; i++) {
             g.bits.push({ x: at.x + Math.round((Math.random() - 0.5) * 10), y: at.y, rest: l.ground + Math.floor(Math.random() * 3), key: i ? "red" : "redDark" });
           }
           g.popped++;
-          g.nextPop = g.popped < CRACKERS ? g.nextPop + 2 / 30 : null;
+          g.nextPop = g.popped < EVE_CRACKERS ? g.nextPop + 2 / 30 : null;
         }
         if (night && g.time >= g.nextLaunch) {
           launch(w * (0.12 + Math.random() * 0.5), 8 + Math.random() * (l.ground - 48));
@@ -1094,6 +1488,38 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         g.trails = g.trails.filter((t) => t.y > t.toY);
         g.fireworks = g.fireworks.filter((f) => g!.time - f.born < BURST_FOR);
       }
+      if (scene === "spring") {
+        g.skyLanterns = g.skyLanterns.filter((item) => g!.time - item.born < SKY_LANTERN_FOR);
+        if (night && g.skyLanterns.length === 0 && g.time >= g.nextLaunch) {
+          g.skyLanterns = launchSkyLantern(
+            g.skyLanterns,
+            l,
+            Math.round(w * (0.24 + Math.random() * 0.42)),
+            l.ground - 26,
+            g.time,
+          );
+          g.nextLaunch = g.time + 9 + Math.random() * 3;
+        }
+      }
+      if (scene === "rain-water") {
+        if (g.umbrellaTwirlBorn !== null && g.time - g.umbrellaTwirlBorn >= UMBRELLA_TWIRL_FOR) g.umbrellaTwirlBorn = null;
+        if (g.wildGeese && g.time - g.wildGeese.born >= GEESE_FOR) g.wildGeese = null;
+      }
+      if (scene === "lantern") {
+        if (g.koiLantern && g.time - g.koiLantern.born >= KOI_LANTERN_FOR) g.koiLantern = null;
+      }
+      if (scene === "awakening-of-insects") {
+        if (g.springBolt && g.time - g.springBolt.born >= SPRING_BOLT_COOLDOWN) g.springBolt = null;
+        g.peachPetals = g.peachPetals.filter((p) => p.y + (g!.time - p.born) * 5 < l.ground);
+      }
+      if (scene === "qingming") {
+        if (g.swingBorn !== null && g.time - g.swingBorn >= SWING_FOR) g.swingBorn = null;
+        if (g.springSwallows && g.time - g.springSwallows.born >= SWALLOWS_FOR) g.springSwallows = null;
+        g.paulowniaPetals = g.paulowniaPetals.filter((p) => p.y + (g!.time - p.born) * 4.5 < l.ground);
+      }
+      if (scene === "christmas") {
+        if (g.sleigh && g.time - g.sleigh.born >= SLEIGH_FOR) g.sleigh = null;
+      }
       g.puffs = g.puffs.map((p) => ({ ...p, age: p.age + dt })).filter((p) => p.age < (p.smoke ? 0.5 : 0.15));
       for (const b of g.bits) if (b.y < b.rest) b.y = Math.min(b.rest, b.y + dt * (b.key === "drop" ? 30 : 14));
       for (const b of g.bits) if (b.key === "drop" && b.y >= b.rest) dropSound(pan(b.x));
@@ -1106,7 +1532,7 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       }
       g.hearts = g.hearts
         .map((h) => ({ ...h, age: h.age + dt }))
-        .filter((h) => h.age < (scene === "halloween" ? 0.8 : isWinterTerm(scene) || scene === "new-year" ? 0.9 : 1.2));
+        .filter((h) => h.age < (scene === "halloween" ? 0.8 : isCustomTokenScene(scene) ? 0.9 : 1.2));
       for (const f of l.flowers) {
         const near = Math.abs(g.cat.x + 8 - f.x) < 4 && g.cat.mode !== "sit";
         const left = Math.max(0, (g.sway.get(f.x) ?? 0) - dt);
@@ -1117,16 +1543,16 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
     const pet = () => {
       if (!g) return;
       const now = performance.now() / 1000;
-      if ((scene === "halloween" || isWinterTerm(scene) || scene === "new-year") && now - g.lastTreat < 1) return;
+      if (!still && (scene === "halloween" || isCustomTokenScene(scene)) && now - g.lastTreat < 1) return;
       g.lastTreat = now;
       g.pets++;
-      const dur = scene === "halloween" ? 0.8 : scene === "spring" || isWinterTerm(scene) || scene === "new-year" ? 0.9 : 0.6;
+      const dur = scene === "halloween" ? 0.8 : isCustomTokenScene(scene) ? 0.9 : 0.6;
       g.petUntil = g.time + dur;
       g.blinkUntil = 0;
       g.cat = { ...g.cat, mode: "happy", timer: dur };
       g.hearts = [
         ...g.hearts,
-        { x: g.cat.x + 6, y: g.l.ground - (scene === "halloween" ? 31 : isWinterTerm(scene) || scene === "new-year" ? 24 : 18), age: 0 },
+        { x: g.cat.x + 6, y: g.l.ground - (scene === "halloween" ? 31 : isCustomTokenScene(scene) ? 24 : 18), age: 0 },
       ].slice(-12);
       petSound(petCue(scene), panAt(g.cat.x + 8, g.l.w));
     };
@@ -1159,17 +1585,17 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       yarnSound(panAt(to, l.w));
     };
     const lightCrackers = () => {
-      if (!g || scene !== "spring" || g.popped >= CRACKERS) return;
+      if (!g || scene !== "new-years-eve" || g.popped >= EVE_CRACKERS) return;
       const { l } = g;
       if (still) {
-        for (let i = g.popped; i < CRACKERS; i++) {
-          const at = l.tree ? crackerAt(l, i) : { x: l.house.x - 12, y: l.ground - 6 };
+        for (let i = g.popped; i < EVE_CRACKERS; i++) {
+          const at = eveCrackerAt(l, i);
           g.bits.push({ x: at.x, y: l.ground + (i % 3), rest: l.ground + (i % 3), key: i % 2 ? "red" : "redDark" });
         }
-        g.popped = CRACKERS;
+        g.popped = EVE_CRACKERS;
         g.petUntil = 0;
         g.cat = { ...g.cat, x: l.spots.maxX, mode: "alert", dir: 1 };
-        popSound(panAt(l.tree ? l.tree.x + 28 : l.house.x - 12, l.w));
+        popSound(panAt(eveCrackerBox(l).x, l.w));
         return;
       }
       if (g.nextPop === null) {
@@ -1177,17 +1603,22 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         g.cat = { ...g.cat, mode: "chase", goal: "wander", target: l.spots.maxX, dir: 1 };
       }
     };
+    const warmPlatter = () => {
+      if (!g) return;
+      g.platterWarm = !g.platterWarm;
+      const platter = dumplingPlatterBox(g.l);
+      if (!still && g.platterWarm) {
+        const target = Math.max(g.l.spots.minX, Math.min(g.l.spots.maxX, platter.x - 16));
+        g.cat = { ...g.cat, mode: "walk", goal: "cushion", target, dir: target >= g.cat.x ? 1 : -1 };
+      }
+      lampSound(panAt(platter.x, g.l.w));
+    };
     const launchFirework = (x?: number, y?: number) => {
-      if (!g || scene !== "spring") return;
+      if (!g || scene !== "new-years-eve" || !night) return;
       const { l } = g;
       const tx = Math.round(x ?? l.w * 0.44);
       const ty = Math.round(y ?? Math.max(10, l.ground - 52));
       const pan = panAt(tx, l.w);
-      if (!night) {
-        g.bits.push({ x: tx, y: still ? l.ground + 1 : ty, rest: l.ground + Math.floor(Math.random() * 3), key: "red" });
-        skySound("paper", pan);
-        return;
-      }
       if (still) {
         if (g.fireworks.length >= MAX_BURSTS) g.fireworks = [];
         else g.fireworks = [...g.fireworks, { x: tx, y: ty, born: g.time - 0.5, color: g.fireworks.length % 2 ? "gold" : "red" }];
@@ -1198,6 +1629,218 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       }
       if (launch(tx, ty, true)) skySound("firework", pan, (l.ground - 2 - ty) / 60);
       g.cat = { ...g.cat, mode: "alert", timer: 1, goal: "wander", target: g.cat.x, dir: tx > g.cat.x + 8 ? 1 : -1 };
+    };
+    const rollKumquat = () => {
+      if (!g) return;
+      g.potSwayUntil = still ? 0 : g.time + 0.5;
+      rollYarn(Math.round(g.l.spots.minX + (g.l.spots.maxX - g.l.spots.minX) * 0.35));
+    };
+    const releaseSkyLantern = (x?: number, y?: number) => {
+      if (!g || scene !== "spring") return;
+      const { l } = g;
+      const tx = Math.round(x ?? l.w * 0.44);
+      const ty = Math.round(y ?? Math.max(12, l.ground - 34));
+      const pan = panAt(tx, l.w);
+      if (!night) {
+        g.bits.push({ x: tx, y: still ? l.ground + 1 : ty, rest: l.ground + Math.floor(Math.random() * 3), key: "red" });
+        if (tx + 3 < l.w - 1) {
+          g.bits.push({ x: tx + 3, y: still ? l.ground + 2 : ty + 1, rest: l.ground + 1, key: "gold" });
+        }
+        skySound("paper", pan);
+        return;
+      }
+      if (still) {
+        g.skyLanterns = g.skyLanterns.length >= MAX_SKY_LANTERNS ? [] : launchSkyLantern(g.skyLanterns, l, tx, ty, g.time);
+        g.petUntil = 0;
+        g.cat = { ...g.cat, mode: "alert", dir: tx > g.cat.x + 8 ? 1 : -1 };
+        skySound("firefly", pan);
+        return;
+      }
+      const next = launchSkyLantern(g.skyLanterns, l, tx, ty, g.time);
+      if (next.length === g.skyLanterns.length) return;
+      g.skyLanterns = next;
+      g.cat = { ...g.cat, mode: "alert", timer: 1, goal: "wander", target: g.cat.x, dir: tx > g.cat.x + 8 ? 1 : -1 };
+      skySound("firefly", pan);
+    };
+    const loftKite = () => {
+      if (!g) return;
+      g.kiteLofted = !g.kiteLofted;
+      g.kiteBorn = still ? null : g.time;
+      const kite = swallowKiteBox(g.l, g.kiteLofted);
+      if (!still) {
+        g.cat = { ...g.cat, mode: "alert", timer: 0.9, goal: "wander", target: g.cat.x, dir: kite.x > g.cat.x + 8 ? 1 : -1 };
+      }
+      skySound("paper", panAt(kite.x, g.l.w));
+    };
+    const patSpringOx = () => {
+      if (!g) return;
+      g.oxSprouted = true;
+      g.oxNodUntil = still ? 0 : g.time + 0.45;
+      const ox = springOxBox(g.l);
+      if (!still) {
+        const target = Math.max(g.l.spots.minX, Math.min(g.l.spots.maxX, ox.x - 15));
+        g.cat = { ...g.cat, mode: "walk", goal: "wander", target, timer: 1.5, dir: target >= g.cat.x ? 1 : -1 };
+      }
+      popSound(panAt(ox.x, g.l.w));
+    };
+    const sendEastBreeze = (x: number, y: number) => {
+      if (!g) return;
+      const next = launchEastBreeze(g.eastBreeze, g.l, x, y, g.time);
+      if (next === g.eastBreeze && !still) return;
+      g.eastBreeze = still ? (g.eastBreeze ? null : next) : next;
+      if (!still) g.cat = { ...g.cat, mode: "alert", timer: 0.9, goal: "wander", target: g.cat.x, dir: x > g.cat.x + 8 ? 1 : -1 };
+      skySound("paper", panAt(x, g.l.w));
+    };
+    const twirlUmbrella = () => {
+      if (!g) return;
+      g.shootsSprouted = true;
+      g.umbrellaTwirlBorn = still ? 0 : g.time;
+      const umb = paperUmbrellaBox(g.l);
+      if (!still) {
+        const target = Math.max(g.l.spots.minX, Math.min(g.l.spots.maxX, umb.x + umb.w - 4));
+        g.cat = { ...g.cat, mode: "walk", goal: "wander", target, timer: 1.4, dir: target >= g.cat.x ? 1 : -1 };
+      }
+      dropSound(panAt(umb.x, g.l.w));
+    };
+    const callGeese = (x?: number, y?: number) => {
+      if (!g) return;
+      const tx = Math.round(x ?? g.l.w * 0.42);
+      const ty = Math.round(y ?? 16);
+      const next = launchWildGeese(g.wildGeese, g.l, tx, ty, g.time);
+      if (next === g.wildGeese && !still) return;
+      g.wildGeese = still ? (g.wildGeese ? null : next) : next;
+      if (!still) g.cat = { ...g.cat, mode: "alert", timer: 1, goal: "wander", target: g.cat.x, dir: tx > g.cat.x + 8 ? 1 : -1 };
+      skySound("firefly", panAt(tx, g.l.w));
+    };
+    const pullRabbit = () => {
+      if (!g) return;
+      g.rabbitPulled = !g.rabbitPulled;
+      const rab = rabbitLanternBox(g.l, g.rabbitPulled);
+      if (!still) {
+        const target = Math.max(g.l.spots.minX, Math.min(g.l.spots.maxX, rab.x - 15));
+        g.cat = { ...g.cat, mode: "walk", goal: "wander", target, timer: 1.5, dir: target >= g.cat.x ? 1 : -1 };
+      }
+      lampSound(panAt(rab.x, g.l.w));
+    };
+    const glideKoi = (x?: number, y?: number) => {
+      if (!g || scene !== "lantern") return;
+      const { l } = g;
+      const tx = Math.round(x ?? l.w * 0.34);
+      const ty = Math.round(y ?? 16);
+      const pan = panAt(tx, l.w);
+      if (!night) {
+        const keys: Key[] = ["lanternAmber", "lanternCoral", "lanternJade"];
+        keys.forEach((key, idx) => {
+          const cx = Math.max(2, Math.min(l.w - 2, tx + (idx - 1) * 3));
+          g!.bits.push({ x: cx, y: still ? l.ground + (idx % 2) : ty + idx, rest: l.ground + (idx % 3), key });
+        });
+        skySound("paper", pan);
+        return;
+      }
+      const next = launchKoiLantern(g.koiLantern, l, tx, ty, g.time);
+      if (next === g.koiLantern && !still) return;
+      g.koiLantern = still ? (g.koiLantern ? null : next) : next;
+      if (!still) g.cat = { ...g.cat, mode: "alert", timer: 1, goal: "wander", target: g.cat.x, dir: tx > g.cat.x + 8 ? 1 : -1 };
+      skySound("firefly", pan);
+    };
+    const chirpOriole = () => {
+      if (!g) return;
+      g.bugsAwake = true;
+      const ori = orioleBox(g.l);
+      if (!still) {
+        g.orioleChirpUntil = g.time + 0.9;
+        g.peachPetals = [
+          ...g.peachPetals,
+          { x: ori.x + 2, y: ori.y + 8, born: g.time },
+          { x: ori.x + 7, y: ori.y + 7, born: g.time + 0.1 },
+          { x: ori.x + 11, y: ori.y + 9, born: g.time + 0.2 },
+        ].slice(-8);
+        g.cat = { ...g.cat, mode: "alert", timer: 1, goal: "wander", target: g.cat.x, dir: ori.x > g.cat.x + 8 ? 1 : -1 };
+      }
+      popSound(panAt(ori.x, g.l.w));
+    };
+    const triggerSpringThunder = (x?: number) => {
+      if (!g) return;
+      g.bugsAwake = true;
+      const cloud = thunderCloudBox(g.l);
+      const tx = Math.round(x ?? cloud.x + 8);
+      const next = launchSpringBolt(g.springBolt, g.time);
+      if (next === g.springBolt && !still) return;
+      g.springBolt = still ? (g.springBolt ? null : next) : next;
+      if (!still) g.cat = { ...g.cat, mode: "alert", timer: 1.1, goal: "wander", target: g.cat.x, dir: tx > g.cat.x + 8 ? 1 : -1 };
+      burstSound(panAt(tx, g.l.w));
+    };
+    const warmQuietLantern = () => {
+      if (!g) return;
+      g.lanternWarm = !g.lanternWarm;
+      const lan = quietLanternBox(g.l);
+      const sw = treeSwingBox(g.l);
+      if (!still && g.lanternWarm) {
+        if (sw) {
+          g.swingBorn = g.time;
+          g.paulowniaPetals = [
+            ...g.paulowniaPetals,
+            { x: sw.x + 3, y: sw.y + 4, born: g.time },
+            { x: sw.x + 7, y: sw.y + 3, born: g.time + 0.12 },
+            { x: sw.x + 10, y: sw.y + 5, born: g.time + 0.24 },
+          ].slice(-8);
+        }
+        const target = Math.max(g.l.spots.minX, Math.min(g.l.spots.maxX, lan.x - 15));
+        g.cat = { ...g.cat, mode: "walk", goal: "cushion", target, dir: target >= g.cat.x ? 1 : -1 };
+      }
+      lampSound(panAt(lan.x, g.l.w));
+    };
+    const swaySwing = () => {
+      if (!g) return;
+      g.lanternWarm = !g.lanternWarm;
+      const sw = treeSwingBox(g.l);
+      if (!still && sw) {
+        g.swingBorn = g.time;
+        g.paulowniaPetals = [
+          ...g.paulowniaPetals,
+          { x: sw.x + 3, y: sw.y + 4, born: g.time },
+          { x: sw.x + 7, y: sw.y + 3, born: g.time + 0.12 },
+          { x: sw.x + 10, y: sw.y + 5, born: g.time + 0.24 },
+        ].slice(-8);
+        g.cat = { ...g.cat, mode: "alert", timer: 1, goal: "wander", target: g.cat.x, dir: sw.x > g.cat.x + 8 ? 1 : -1 };
+      }
+      skySound("paper", panAt(sw ? sw.x : g.l.w * 0.25, g.l.w));
+    };
+    const callSwallows = (x?: number, y?: number) => {
+      if (!g) return;
+      const tx = Math.round(x ?? g.l.w * 0.68);
+      const ty = Math.round(y ?? 14);
+      const next = launchSwallows(g.springSwallows, g.l, tx, ty, g.time);
+      if (next === g.springSwallows && !still) return;
+      g.springSwallows = still ? (g.springSwallows ? null : next) : next;
+      if (!still) g.cat = { ...g.cat, mode: "alert", timer: 1, goal: "wander", target: g.cat.x, dir: tx > g.cat.x + 8 ? 1 : -1 };
+      skySound("firefly", panAt(tx, g.l.w));
+    };
+    const toggleChristmasTree = () => {
+      if (!g) return;
+      g.christmasLit = !g.christmasLit;
+      const stock = stockingBox(g.l, g.christmasLit);
+      if (!still && g.christmasLit) {
+        const rawTarget = g.l.fence ? stock.x + stock.w + 2 : stock.x - 15;
+        const target = Math.max(g.l.spots.minX, Math.min(g.l.spots.maxX, rawTarget));
+        g.cat = { ...g.cat, mode: "walk", goal: "cushion", target, dir: target >= g.cat.x ? 1 : -1 };
+      }
+      lampSound(panAt(stock.x, g.l.w));
+    };
+    const spotSleigh = (x?: number, y?: number) => {
+      if (!g) return;
+      const tx = Math.round(x ?? g.l.moon.x);
+      const ty = Math.round(y ?? 12);
+      const next = launchSleigh(g.sleigh, g.l, tx, ty, g.time);
+      if (next === g.sleigh && !still) return;
+      g.sleigh = still ? (g.sleigh ? null : next) : next;
+      if (still) {
+        g.petUntil = 0;
+        g.cat = { ...g.cat, mode: "alert", dir: tx > g.cat.x + 8 ? 1 : -1 };
+      } else {
+        g.cat = { ...g.cat, mode: "alert", timer: 1.1, goal: "wander", target: g.cat.x, dir: tx > g.cat.x + 8 ? 1 : -1 };
+      }
+      skySound("firefly", panAt(tx, g.l.w));
     };
     const pumpkin = () => {
       if (!g) return;
@@ -1407,6 +2050,26 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         hit.hawthornPost ||
         hit.broom ||
         hit.steamer ||
+        hit.kite ||
+        hit.springOx ||
+        hit.springPlate ||
+        hit.dumplingPlatter ||
+        hit.kumquatPot ||
+        hit.paperUmbrella ||
+        hit.rainBasin ||
+        hit.bambooShoots ||
+        hit.rabbitLantern ||
+        hit.riddleLantern ||
+        hit.carouselLantern ||
+        hit.lotusCandle ||
+        hit.oriole ||
+        hit.burrow ||
+        hit.pearDish ||
+        hit.thunderCloud ||
+        hit.quietLantern ||
+        hit.treeSwing ||
+        hit.qingtuanDish ||
+        hit.christmasProp ||
         hit.house ||
         hit.grass ||
         hit.crackers ||
@@ -1414,7 +2077,14 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
           (scene === "halloween" ||
             scene === "major-snow" ||
             scene === "new-year" ||
-            ((scene === "winter-solstice" || scene === "minor-cold" || scene === "major-cold") && night)));
+            scene === "start-of-spring" ||
+            scene === "spring" ||
+            scene === "rain-water" ||
+            scene === "lantern" ||
+            scene === "awakening-of-insects" ||
+            scene === "qingming" ||
+            scene === "christmas" ||
+            ((scene === "winter-solstice" || scene === "minor-cold" || scene === "major-cold" || scene === "new-years-eve") && night)));
       canvas.style.cursor = interactive ? "pointer" : "default";
       if (still) render();
     };
@@ -1475,9 +2145,64 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         if (hit.broom || hit.steamer || hit.house) { sweepFrost(); render(); return; }
         if (hit.sky && night) { sendGust(g.pointer.x, g.pointer.y); render(); return; }
       }
-      if (scene === "spring") {
+      if (scene === "start-of-spring") {
+        if (hit.cat) { pet(); g.overCat = true; render(); return; }
+        if (hit.kite) { loftKite(); render(); return; }
+        if (hit.springOx) { patSpringOx(); render(); return; }
+        if (hit.springPlate) { warmHouse(); render(); return; }
+        if (hit.sky) { sendEastBreeze(g.pointer.x, g.pointer.y); render(); return; }
+      }
+      if (scene === "new-years-eve") {
         if (hit.cat) { pet(); g.overCat = true; render(); return; }
         if (hit.crackers) { lightCrackers(); render(); return; }
+        if (hit.dumplingPlatter || hit.house) { warmPlatter(); render(); return; }
+        if (hit.sky && night) { launchFirework(g.pointer.x, g.pointer.y); render(); return; }
+      }
+      if (scene === "spring") {
+        if (hit.cat) { pet(); g.overCat = true; render(); return; }
+        if (hit.kumquatPot) { rollKumquat(); render(); return; }
+        if (hit.sky) { releaseSkyLantern(g.pointer.x, g.pointer.y); render(); return; }
+      }
+      if (scene === "rain-water") {
+        if (hit.cat) { pet(); g.overCat = true; render(); return; }
+        if (hit.paperUmbrella) { twirlUmbrella(); render(); return; }
+        if (hit.rainBasin || hit.bambooShoots) {
+          g.shootsSprouted = true;
+          dropSound(panAt(g.pointer.x, l.w));
+          render();
+          return;
+        }
+        if (hit.sky) { callGeese(g.pointer.x, g.pointer.y); render(); return; }
+      }
+      if (scene === "lantern") {
+        if (hit.cat) { pet(); g.overCat = true; render(); return; }
+        if (hit.rabbitLantern || hit.riddleLantern || hit.carouselLantern) { pullRabbit(); render(); return; }
+        if (hit.lotusCandle || hit.house) { warmHouse(); render(); return; }
+        if (hit.sky) { glideKoi(g.pointer.x, g.pointer.y); render(); return; }
+      }
+      if (scene === "awakening-of-insects") {
+        if (hit.cat) { pet(); g.overCat = true; render(); return; }
+        if (hit.oriole) { chirpOriole(); render(); return; }
+        if (hit.burrow) {
+          g.bugsAwake = !g.bugsAwake;
+          popSound(panAt(g.pointer.x, l.w));
+          render();
+          return;
+        }
+        if (hit.pearDish || hit.house) { warmHouse(); render(); return; }
+        if (hit.thunderCloud || hit.sky) { triggerSpringThunder(g.pointer.x); render(); return; }
+      }
+      if (scene === "qingming") {
+        if (hit.cat) { pet(); g.overCat = true; render(); return; }
+        if (hit.quietLantern) { warmQuietLantern(); render(); return; }
+        if (hit.treeSwing) { swaySwing(); render(); return; }
+        if (hit.qingtuanDish || hit.house) { warmHouse(); render(); return; }
+        if (hit.sky) { callSwallows(g.pointer.x, g.pointer.y); render(); return; }
+      }
+      if (scene === "christmas") {
+        if (hit.cat) { pet(); g.overCat = true; render(); return; }
+        if (hit.christmasProp || hit.house) { toggleChristmasTree(); render(); return; }
+        if (hit.sky) { spotSleigh(g.pointer.x, g.pointer.y); render(); return; }
       }
       if (hit.cat) { pet(); g.overCat = true; render(); return; }
       if (still) return;
@@ -1524,6 +2249,21 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       if (action === "magpie-nest") buildNest();
       if (action === "sweep") sweepFrost();
       if (action === "hawthorn") pluckSkewer();
+      if (action === "kite") loftKite();
+      if (action === "spring-ox") patSpringOx();
+      if (action === "platter") warmPlatter();
+      if (action === "kumquat") rollKumquat();
+      if (action === "sky-lantern") releaseSkyLantern();
+      if (action === "umbrella") twirlUmbrella();
+      if (action === "geese") callGeese();
+      if (action === "rabbit") pullRabbit();
+      if (action === "koi") glideKoi();
+      if (action === "oriole") chirpOriole();
+      if (action === "spring-thunder") triggerSpringThunder();
+      if (action === "quiet-lantern") warmQuietLantern();
+      if (action === "swallows") callSwallows();
+      if (action === "christmas-tree") toggleChristmasTree();
+      if (action === "sleigh") spotSleigh();
       render();
     };
     const controls = wrap.querySelectorAll<HTMLButtonElement>("[data-garden-action]");
@@ -1654,16 +2394,82 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
           ))}
         </div>
       )}
-      {scene === "spring" && (
+      {scene === "start-of-spring" && (
         <div className="absolute top-2 left-2 flex gap-2">
-          {([ ["pet", "Pet Meiqiu"], ["crackers", "Light firecrackers"], ["firework", "Launch firework"] ] as const).map(([action, label]) => (
+          {([ ["pet", "Pet Meiqiu"], ["kite", "Loft swallow kite"], ["spring-ox", "Pat clay spring ox"] ] as const).map(([action, label]) => (
             <button key={action} type="button" data-garden-action={action}
               className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
-              >{action === "firework" && theme === "light" ? "Drop paper scrap" : label}</button>
+              aria-pressed={action === "kite" ? false : undefined}>{label}</button>
           ))}
         </div>
       )}
-      {scene !== "halloween" && scene !== "spring" && scene !== "new-year" && !isWinterTerm(scene) && (
+      {scene === "new-years-eve" && (
+        <div className="absolute top-2 left-2 flex gap-2">
+          {(theme === "light"
+            ? ([ ["pet", "Pet Meiqiu"], ["crackers", "Light firecrackers"], ["platter", "Warm reunion dumplings"] ] as const)
+            : ([ ["pet", "Pet Meiqiu"], ["crackers", "Light firecrackers"], ["firework", "Launch Eve firework"] ] as const)
+          ).map(([action, label]) => (
+            <button key={action} type="button" data-garden-action={action}
+              className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
+              aria-pressed={action === "platter" ? false : undefined}>{label}</button>
+          ))}
+        </div>
+      )}
+      {scene === "spring" && (
+        <div className="absolute top-2 left-2 flex gap-2">
+          {([ ["pet", "Greet Meiqiu"], ["kumquat", "Roll lucky kumquat"], ["sky-lantern", "Release sky lantern"] ] as const).map(([action, label]) => (
+            <button key={action} type="button" data-garden-action={action}
+              className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
+              >{action === "sky-lantern" && theme === "light" ? "Drop blossom confetti" : label}</button>
+          ))}
+        </div>
+      )}
+      {scene === "rain-water" && (
+        <div className="absolute top-2 left-2 flex gap-2">
+          {([ ["pet", "Pet Meiqiu"], ["umbrella", "Twirl oiled-paper umbrella"], ["geese", "Call returning geese"] ] as const).map(([action, label]) => (
+            <button key={action} type="button" data-garden-action={action}
+              className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
+              >{label}</button>
+          ))}
+        </div>
+      )}
+      {scene === "lantern" && (
+        <div className="absolute top-2 left-2 flex gap-2">
+          {([ ["pet", "Pet Meiqiu"], ["rabbit", "Pull rabbit lantern"], ["koi", "Glide koi lantern"] ] as const).map(([action, label]) => (
+            <button key={action} type="button" data-garden-action={action}
+              className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
+              aria-pressed={action === "rabbit" ? false : undefined}>{action === "koi" && theme === "light" ? "Drop paper confetti" : label}</button>
+          ))}
+        </div>
+      )}
+      {scene === "awakening-of-insects" && (
+        <div className="absolute top-2 left-2 flex gap-2">
+          {([ ["pet", "Pet Meiqiu"], ["oriole", "Chirp golden oriole"], ["spring-thunder", "Trigger spring thunder"] ] as const).map(([action, label]) => (
+            <button key={action} type="button" data-garden-action={action}
+              className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
+              >{label}</button>
+          ))}
+        </div>
+      )}
+      {scene === "qingming" && (
+        <div className="absolute top-2 left-2 flex gap-2">
+          {([ ["pet", "Pet Meiqiu"], ["quiet-lantern", "Warm paper lantern"], ["swallows", "Call spring swallows"] ] as const).map(([action, label]) => (
+            <button key={action} type="button" data-garden-action={action}
+              className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
+              aria-pressed={action === "quiet-lantern" ? false : undefined}>{label}</button>
+          ))}
+        </div>
+      )}
+      {scene === "christmas" && (
+        <div className="absolute top-2 left-2 flex gap-2">
+          {([ ["pet", "Pet Meiqiu"], ["christmas-tree", "Light Christmas tree"], ["sleigh", "Spot the sleigh"] ] as const).map(([action, label]) => (
+            <button key={action} type="button" data-garden-action={action}
+              className="sr-only focus:not-sr-only focus:relative focus:min-h-11 focus:bg-bg focus:px-3 focus:text-xs focus:text-body focus:outline-2 focus:outline-accent"
+              aria-pressed={action === "christmas-tree" ? still : undefined}>{label}</button>
+          ))}
+        </div>
+      )}
+      {scene !== "halloween" && !isCustomTokenScene(scene) && (
         <div className="absolute top-2 left-2 flex gap-2">
           {(scene === "storm"
             ? ([ ["house", "Warm the house"], ["yarn", "Roll yarn"] ] as const)

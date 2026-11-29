@@ -19,7 +19,7 @@ export function sceneOfWeather(kind: WeatherKind): SceneName {
 
 /** Festivals (by <html data-festival>) that have a garden of their own. It wins over the weather. */
 const BY_FESTIVAL: Record<string, SceneName> = {
-  "new-years-eve": "spring",
+  "new-years-eve": "new-years-eve",
   "spring-festival": "spring",
   halloween: "halloween",
   "minor-snow": "minor-snow",
@@ -28,6 +28,12 @@ const BY_FESTIVAL: Record<string, SceneName> = {
   "new-year": "new-year",
   "minor-cold": "minor-cold",
   "major-cold": "major-cold",
+  "start-of-spring": "start-of-spring",
+  "rain-water": "rain-water",
+  lantern: "lantern",
+  "awakening-of-insects": "awakening-of-insects",
+  qingming: "qingming",
+  christmas: "christmas",
 };
 
 /**

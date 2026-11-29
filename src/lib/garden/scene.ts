@@ -201,12 +201,78 @@ function paintSpringDoor(c: Canvas, peak: number, G: number) {
   c.set(peak, G - 6, "red");
 }
 
-/** Last night's red paper on the grass, seen on the morning of 初一. */
-function paintScraps(c: Canvas, l: Layout) {
+/** Last night's red paper on the grass (满地红, 初一不动帚), plus the spent cord stub on the tree. */
+function paintLunarNewYear(c: Canvas, l: Layout, night: boolean) {
+  const G = l.ground;
+  const midColumn = Math.floor(l.w / 2);
+  if (l.tree) {
+    for (let dy = 13; dy <= 17; dy++) c.set(l.tree.x + 29, G - dy, "wood3");
+    // Concentrated crimson & gold firecracker scraps under the lower bough.
+    for (const [dx, dy, key] of [
+      [25, 0, "red"],
+      [27, 1, "redDark"],
+      [28, 0, "gold"],
+      [30, 1, "red"],
+      [32, 0, "redDark"],
+      [34, 2, "red"],
+    ] as const) {
+      c.set(l.tree.x + dx, G + dy, key);
+    }
+  }
   for (let i = 0; i < Math.round(l.w / 9); i++) {
     const x = Math.floor(hash(i, 18) * l.w);
     if (x >= l.house.x + 3 && x <= l.house.x + 35) continue;
-    c.set(x, l.ground + Math.floor(hash(i, 19) * 3), hash(i, 20) > 0.6 ? "redDark" : "red");
+    if (Math.abs(x - midColumn) <= 1) continue;
+    c.set(x, G + Math.floor(hash(i, 19) * 3), hash(i, 20) > 0.6 ? "redDark" : "red");
+  }
+  if (!night) {
+    c.rect(Math.max(2, l.bowl - 28), G, 14, 1, "sunPatch");
+  }
+}
+
+/** Start of Spring: thawing eave drops, window-sill sprouts, 6 base 春芽 shoots, and sun-patch. */
+function paintStartOfSpring(c: Canvas, l: Layout, night: boolean) {
+  const G = l.ground;
+  const peak = l.house.x + PEAK;
+  // Thawing ice beads glinting under both eave tips.
+  c.set(l.house.x + 1, G - WALL, "thawDrop");
+  c.set(l.house.x + l.house.w - 2, G - WALL, "thawDrop");
+  // Fresh green buds on both window sills.
+  c.set(peak - 11, G - 7, "willowBud");
+  c.set(peak + 11, G - 7, "willowHi");
+  // Six tender early-spring shoots (草木初萌) breaking through the lawn.
+  for (const ratio of [0.16, 0.28, 0.41, 0.54, 0.65, 0.96]) {
+    const x = Math.round(l.w * ratio);
+    if (x >= l.house.x - 3 && x <= l.house.x + l.house.w) continue;
+    c.set(x, G - 1, "willowStem");
+    c.set(x, G - 2, "willowBud");
+    c.set(x + 1, G - 2, "willowHi");
+  }
+  if (!night) {
+    c.rect(Math.max(2, l.bowl - 26), G, 20, 1, "sunPatch");
+  }
+}
+
+/** Rain Water: soft mist clouds clear of the moon/sun, and blush apricot buds in the tree crown. */
+function paintRainWater(c: Canvas, l: Layout) {
+  const G = l.ground;
+  const leftW = Math.min(24, Math.floor(l.w * 0.14));
+  const rightW = Math.min(22, Math.floor(l.w * 0.12));
+  c.rect(10, 5, leftW, 1, "mistCloudHi");
+  c.rect(8, 6, leftW + 4, 2, "mistCloud");
+  c.rect(l.w - rightW - 8, 6, rightW, 1, "mistCloudHi");
+  c.rect(l.w - rightW - 10, 7, rightW + 4, 2, "mistCloud");
+  if (l.tree) {
+    for (const [dx, dy] of [
+      [18, 39],
+      [26, 42],
+      [33, 38],
+      [22, 33],
+      [37, 32],
+    ] as const) {
+      c.set(l.tree.x + dx, G - dy, "apricotPetal");
+      c.set(l.tree.x + dx + 1, G - dy, "apricotHi");
+    }
   }
 }
 
@@ -315,6 +381,72 @@ function paintMajorCold(c: Canvas, l: Layout, night: boolean) {
   }
 }
 
+/** Christmas Day: frosted hearth chimney, light snow caps on crown/fence/gable, and daytime winter sun-patch. */
+function paintChristmas(c: Canvas, l: Layout, night: boolean) {
+  const G = l.ground;
+  const peak = l.house.x + PEAK;
+  const rtop = G - WALL - ROOF.length;
+  // Light snow caps following the true foliage contour on both shoulders of the tree crown.
+  if (l.tree) {
+    const foliage = new Set<Key | null>(["g1", "g2", "g3", "g4"]);
+    for (const dx of [9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39]) {
+      const x = l.tree.x + dx;
+      for (let y = 2; y < G - 18; y++) {
+        if (!foliage.has(c.keys[y * l.w + x] ?? null)) continue;
+        if (foliage.has(c.keys[(y + 1) * l.w + x] ?? null)) {
+          c.set(x, y, "snow");
+          c.set(x, y + 1, "frostRim");
+        }
+        break;
+      }
+    }
+  }
+  // Snow caps on each fence picket tip.
+  if (l.fence) {
+    for (let x = l.fence.x; x < l.fence.x + l.fence.w - 2; x += 6) {
+      c.rect(x, G - 10, 3, 1, "snow");
+      if (!night) c.set(x + 2, G - 9, "frostRim");
+    }
+  }
+  // Snow caps along roof cat-ear tips, ridge, slope steps, and eave icicles.
+  c.rect(peak - 6, rtop - 3, 3, 1, "snow");
+  c.rect(peak + 4, rtop - 3, 3, 1, "snow");
+  c.rect(peak - 4, rtop, 9, 1, "snow");
+  if (!night) c.rect(peak - 3, rtop + 1, 7, 1, "frostRim");
+  for (const [dx, dy, w] of [
+    [-8, 2, 3],
+    [5, 2, 3],
+    [-12, 4, 3],
+    [9, 4, 3],
+    [-16, 7, 3],
+    [13, 7, 3],
+  ] as const) {
+    c.rect(peak + dx, rtop + dy, w, 1, "snow");
+    if (!night) c.set(peak + dx + 1, rtop + dy + 1, "frostRim");
+  }
+  // Frosted red-brick hearth chimney standing proud of the right roof slope.
+  const { x: cx, y: cy } = chimneyTop(l);
+  c.rect(cx, cy, 4, 1, "snow");
+  c.rect(cx, cy + 1, 4, 4, "brick");
+  c.rect(cx, cy + 1, 1, 4, "brickLit");
+  c.rect(l.house.x, G - WALL - 1, 4, 2, "snow");
+  c.rect(l.house.x + l.house.w - 4, G - WALL - 1, 4, 2, "snow");
+  c.rect(l.house.x + 1, G - WALL + 1, 1, 2, "frostRim");
+  c.set(l.house.x + 4, G - WALL + 1, "frostRim");
+  c.set(l.house.x + l.house.w - 4, G - WALL + 1, "frostRim");
+  c.rect(l.house.x + l.house.w - 2, G - WALL + 1, 1, 2, "frostRim");
+  if (night) {
+    for (const ratio of [0.09, 0.26, 0.54, 0.61, 0.68, 0.96]) {
+      const sx = Math.round(l.w * ratio);
+      if (sx < l.w - 2 && (sx < l.house.x || sx > l.house.x + l.house.w)) {
+        c.rect(sx, G - 1, 2, 1, "frostRim");
+      }
+    }
+  } else {
+    c.rect(Math.max(2, l.bowl - 24), G, 20, 1, "sunPatch");
+  }
+}
+
 /** New Year's Day: subtle fallen confetti on the daylight lawn and morning sun-patch. */
 function paintNewYear(c: Canvas, l: Layout, night: boolean) {
   const G = l.ground;
@@ -333,12 +465,99 @@ function paintNewYear(c: Canvas, l: Layout, night: boolean) {
   }
 }
 
-/** Sun altitude in daylight across the winter arc (18 -> 21 -> 24 -> 22 New Year -> 21 -> 18). */
+/** Awakening of Insects: peach blossoms in the tree crown, 4 sparse spring shoots, and daytime sun-patch. */
+function paintAwakening(c: Canvas, l: Layout, night: boolean) {
+  const G = l.ground;
+  if (l.tree) {
+    for (const [dx, dy] of [
+      [13, 44],
+      [24, 48],
+      [33, 42],
+      [10, 34],
+      [21, 36],
+      [38, 35],
+      [16, 29],
+      [41, 30],
+    ] as const) {
+      c.set(l.tree.x + dx, G - dy, "peachPetal");
+      c.set(l.tree.x + dx + 1, G - dy, "peachHi");
+      c.set(l.tree.x + dx, G - dy + 1, "peachPetal");
+    }
+  }
+  for (const ratio of [0.22, 0.44, 0.59, 0.95]) {
+    const x = Math.round(l.w * ratio);
+    if (x >= l.house.x - 3 && x <= l.house.x + l.house.w) continue;
+    c.set(x, G - 1, "springShootDark");
+    c.set(x, G - 2, "springShoot");
+  }
+  if (!night) {
+    c.rect(Math.max(2, l.bowl - 26), G, 20, 1, "sunPatch");
+  }
+}
+
+/** Qingming: paulownia blossoms, tree weeping willow drapes, doorway willow sprigs outside peak ± 4, daisies, and sun-patch. */
+function paintQingming(c: Canvas, l: Layout, night: boolean) {
+  const G = l.ground;
+  const peak = l.house.x + PEAK;
+  if (l.tree) {
+    for (const [dx, dy] of [
+      [14, 45],
+      [25, 47],
+      [34, 42],
+      [11, 34],
+      [20, 29],
+      [38, 34],
+    ] as const) {
+      c.set(l.tree.x + dx, G - dy, "paulownia");
+      c.set(l.tree.x + dx + 1, G - dy, "paulowniaHi");
+      c.set(l.tree.x + dx, G - dy + 1, "paulownia");
+    }
+    // Outer weeping willow drapes framing the cedar swing.
+    for (const [dx, topDy, len] of [
+      [7, 26, 11],
+      [9, 24, 9],
+      [41, 25, 11],
+      [43, 23, 9],
+    ] as const) {
+      for (let j = 0; j < len; j++) {
+        c.set(l.tree.x + dx, G - topDy + j, j === len - 1 || j % 4 === 2 ? "mugwortHi" : "mugwort");
+      }
+    }
+  }
+  // 门前插柳: willow sprigs strictly outside peak ± 4, leaving the door & cat flap clear.
+  for (const side of [-1, 1] as const) {
+    c.set(peak + side * 5, G - 14, "mugwortDark");
+    c.set(peak + side * 5, G - 13, "mugwort");
+    c.set(peak + side * 6, G - 12, "mugwort");
+    c.set(peak + side * 5, G - 11, "mugwortHi");
+    c.set(peak + side * 6, G - 10, "mugwort");
+    c.set(peak + side * 6, G - 9, "mugwortHi");
+    c.set(peak + side * 5, G - 8, "mugwort");
+  }
+  // Sparse white spring daisies along the blue lawn.
+  for (const ratio of [0.24, 0.49, 0.94]) {
+    const x = Math.round(l.w * ratio);
+    if (x >= l.house.x - 3 && x <= l.house.x + l.house.w) continue;
+    c.set(x, G - 1, "mugwort");
+    c.set(x, G - 2, "snow");
+    c.set(x + 1, G - 2, "orioleGold");
+  }
+  if (!night) {
+    c.rect(Math.max(2, l.bowl - 26), G, 20, 1, "sunPatch");
+  }
+}
+
+/** Sun altitude in daylight across the winter-to-spring arc (18 -> 21 -> 24 -> 22 -> 21 -> 18 -> 16 -> 15 -> 14 -> 12 -> 11). */
 export function sunAltitude(scene: SceneName): number {
   if (scene === "minor-snow" || scene === "major-cold") return 18;
   if (scene === "major-snow" || scene === "minor-cold") return 21;
   if (scene === "winter-solstice") return 24;
+  if (scene === "christmas") return 23;
   if (scene === "new-year") return 22;
+  if (scene === "start-of-spring") return 16;
+  if (scene === "new-years-eve" || scene === "spring") return 15;
+  if (scene === "rain-water" || scene === "lantern") return 14;
+  if (scene === "awakening-of-insects") return 12;
   return 11;
 }
 
@@ -349,8 +568,8 @@ export function paintStatic(l: Layout, night: boolean, scene: SceneName = "clear
   // Rows in the Paper drawing were measured from a ground at 60; this maps them here.
   const r = (y: number) => G + y - 60;
   const decked = scene in DECKS;
-  // 除夕 falls on a new moon.
-  const moon = !decked && !(scene === "spring" && night);
+  // 除夕 (晦) and 正月初一 (朔) both fall on a dark new moon.
+  const moon = !decked && !((scene === "spring" || scene === "new-years-eve") && night);
 
   if (night && !decked) {
     for (let i = 0; i < Math.round(l.w * 0.27); i++) {
@@ -374,7 +593,15 @@ export function paintStatic(l: Layout, night: boolean, scene: SceneName = "clear
       scene === "winter-solstice" ||
       scene === "new-year" ||
       scene === "minor-cold" ||
-      scene === "major-cold";
+      scene === "major-cold" ||
+      scene === "start-of-spring" ||
+      scene === "new-years-eve" ||
+      scene === "spring" ||
+      scene === "rain-water" ||
+      scene === "lantern" ||
+      scene === "awakening-of-insects" ||
+      scene === "qingming" ||
+      scene === "christmas";
     const cy = night ? l.moon.y : sunAltitude(scene);
     if (!night && scene === "new-year") {
       // Stepped apricot dawn horizon band behind the first sunrise (旦).
@@ -389,7 +616,8 @@ export function paintStatic(l: Layout, night: boolean, scene: SceneName = "clear
         : seasonalSun
           ? { "#": "sunGold", "+": "sunEdge", ".": "sunGold" }
           : { "#": "moon", "+": "moon", ".": "moon" };
-    const art = moonArt(night ? phase : "full");
+    // 正月十五 (Lantern Festival) always restores the full moon (望).
+    const art = moonArt(night ? (scene === "lantern" ? "full" : phase) : "full");
     art.forEach((row, j) => [...row].forEach((ch, i) => {
       if (MOON_KEYS[ch]) c.set(l.moon.x - 5 + i, cy - 5 + j, MOON_KEYS[ch]);
     }));
@@ -482,14 +710,22 @@ export function paintStatic(l: Layout, night: boolean, scene: SceneName = "clear
     c.rect(wx - 1, G - 6, 7, 1, "wood3"); // sill
   }
 
-  // Bowl with a few kibbles (winter solar terms & New Year place their own doorstep prop here).
+  // Bowl with a few kibbles (solar terms & festive scenes place their own doorstep prop here).
   if (
     scene !== "minor-snow" &&
     scene !== "major-snow" &&
     scene !== "winter-solstice" &&
     scene !== "new-year" &&
     scene !== "minor-cold" &&
-    scene !== "major-cold"
+    scene !== "major-cold" &&
+    scene !== "start-of-spring" &&
+    scene !== "new-years-eve" &&
+    scene !== "spring" &&
+    scene !== "rain-water" &&
+    scene !== "lantern" &&
+    scene !== "awakening-of-insects" &&
+    scene !== "qingming" &&
+    scene !== "christmas"
   ) {
     c.rect(l.bowl, G - 3, 8, 1, "wood3");
     c.rect(l.bowl + 1, G - 2, 6, 2, "wood2");
@@ -520,10 +756,23 @@ export function paintStatic(l: Layout, night: boolean, scene: SceneName = "clear
   if (scene === "new-year") paintNewYear(c, l, night);
   if (scene === "minor-cold") paintMinorCold(c, l, night);
   if (scene === "major-cold") paintMajorCold(c, l, night);
+  if (scene === "start-of-spring") paintStartOfSpring(c, l, night);
+  if (scene === "new-years-eve") {
+    paintSpringDoor(c, peak, G);
+    if (!night) c.rect(Math.max(2, l.bowl - 26), G, 20, 1, "sunPatch");
+  }
   if (scene === "spring") {
     paintSpringDoor(c, peak, G);
-    if (!night) paintScraps(c, l);
+    paintLunarNewYear(c, l, night);
   }
+  if (scene === "rain-water") paintRainWater(c, l);
+  if (scene === "lantern") {
+    paintSpringDoor(c, peak, G);
+    if (!night) c.rect(Math.max(2, l.bowl - 28), G, 20, 1, "sunPatch");
+  }
+  if (scene === "awakening-of-insects") paintAwakening(c, l, night);
+  if (scene === "qingming") paintQingming(c, l, night);
+  if (scene === "christmas") paintChristmas(c, l, night);
   paintDeck(c, scene);
 
   return { w: l.w, h: l.h, keys: c.keys };

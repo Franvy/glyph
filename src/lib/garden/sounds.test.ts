@@ -3,9 +3,12 @@ import { SCENES } from "./themes";
 import { panAt, petCue, skyCue } from "./sounds";
 
 describe("skyCue", () => {
-  it("launches a firework on a Lunar New Year night, drops red paper by day", () => {
-    expect(skyCue("spring", true)).toBe("firework");
+  it("launches a firework on New Year's Eve night, stays silent on Eve day, and drops confetti on Lunar New Year and Lantern Festival day", () => {
+    expect(skyCue("new-years-eve", true)).toBe("firework");
+    expect(skyCue("new-years-eve", false)).toBeNull();
     expect(skyCue("spring", false)).toBe("paper");
+    expect(skyCue("lantern", true)).toBe("firefly");
+    expect(skyCue("lantern", false)).toBe("paper");
   });
 
   it("drops rain in rain and storm, day or night", () => {
@@ -35,10 +38,12 @@ describe("skyCue", () => {
 });
 
 describe("petCue", () => {
-  it("rings a coin for the 红包, pops a bubble for the heart", () => {
+  it("rings a coin for 压岁红包 and 新春福袋, pops a bubble for other tokens", () => {
+    expect(petCue("new-years-eve")).toBe("hongbao");
     expect(petCue("spring")).toBe("hongbao");
     expect(petCue("clear")).toBe("heart");
     expect(petCue("snow")).toBe("heart");
+    expect(petCue("christmas")).toBe("heart");
   });
 });
 

@@ -10,7 +10,7 @@ const at = (keys: (Key | null)[], x: number, y: number) => keys[y * l.w + x];
 const CLOUD = new Set<Key | null>(["cloud", "cloudLit", "cloudBelly", "deck", "deckLit", "deckBelly"]);
 
 describe("garden themes", () => {
-  it("cycles through all fourteen themes and back", () => {
+  it("cycles through all twenty-one themes and back", () => {
     expect(SCENES).toEqual([
       "clear",
       "cloudy",
@@ -26,6 +26,13 @@ describe("garden themes", () => {
       "new-year",
       "minor-cold",
       "major-cold",
+      "start-of-spring",
+      "new-years-eve",
+      "rain-water",
+      "lantern",
+      "awakening-of-insects",
+      "qingming",
+      "christmas",
     ]);
     let s: SceneName = SCENES[0];
     const seen = [];
@@ -122,28 +129,34 @@ describe("garden themes", () => {
     expect(rows(G - 8, G)).toBeGreaterThan(l.w * 0.3);
   });
 
-  it("dresses the house for 春节: 横批, 春联 and a 福 on the door, and no moon on 除夕", () => {
-    const { keys } = paintStatic(l, true, "spring");
-    expect(at(keys, peak, G - 15)).toBe("gold");
-    expect(at(keys, peak - 1, G - 15)).toBe("red");
-    expect(at(keys, peak, G - 14)).toBe("red");
-    for (const side of [-5, 5]) {
-      expect(at(keys, peak + side, G - 13)).toBe("red");
-      expect(at(keys, peak + side, G - 12)).toBe("brass");
+  it("dresses the house for 除夕 and 新年: 横批, 春联 and a 倒福 clear of the cat flap, and hides the moon on both nights", () => {
+    for (const scene of ["new-years-eve", "spring"] as const) {
+      const { keys } = paintStatic(l, true, scene);
+      expect(at(keys, peak, G - 15)).toBe("gold");
+      expect(at(keys, peak - 1, G - 15)).toBe("red");
+      expect(at(keys, peak, G - 14)).toBe("red");
+      for (const side of [-5, 5]) {
+        expect(at(keys, peak + side, G - 13)).toBe("red");
+        expect(at(keys, peak + side, G - 12)).toBe("brass");
+      }
+      expect(at(keys, peak, G - 10)).toBe("red"); // the 倒福 diamond
+      expect(at(keys, peak, G - 8)).toBe("gold");
+      // Cat flap (G - 5 .. G - 2) stays unobstructed.
+      expect(at(keys, peak, G - 3)).toBe("door");
+      expect(keys.filter((k) => k === "moon" || k === "moon2")).toEqual([]);
+      // By day the seasonal sun is back at y = 15.
+      expect(paintStatic(l, false, scene).keys.filter((k) => k === "sunGold").length).toBeGreaterThan(0);
     }
-    expect(at(keys, peak, G - 10)).toBe("red"); // the 福 diamond
-    expect(at(keys, peak, G - 8)).toBe("gold");
-    expect(keys.filter((k) => k === "moon" || k === "moon2")).toEqual([]);
-    // By day the sun is back.
-    expect(paintStatic(l, false, "spring").keys.filter((k) => k === "moon").length).toBeGreaterThan(0);
   });
 
-  it("hangs lanterns that glow by night and rest by day", () => {
-    const night = weather(l, "spring", true, 0).back.map(([, , k]) => k);
-    const day = weather(l, "spring", false, 0).back.map(([, , k]) => k);
-    expect(night).toContain("redLit");
-    expect(day).toContain("redDark");
-    expect(day).not.toContain("redLit");
+  it("hangs lanterns that glow by night and rest by day on both 除夕 and 新年", () => {
+    for (const scene of ["new-years-eve", "spring"] as const) {
+      const night = weather(l, scene, true, 0).back.map(([, , k]) => k);
+      const day = weather(l, scene, false, 0).back.map(([, , k]) => k);
+      expect(night).toContain("redLit");
+      expect(day).toContain("redDark");
+      expect(day).not.toContain("redLit");
+    }
   });
 
   it("bursts fireworks in 12 rays no wider than 9 cells, then lets them fall", () => {

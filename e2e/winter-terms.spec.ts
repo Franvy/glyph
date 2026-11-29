@@ -27,6 +27,27 @@ test("winter solar terms can be previewed and cycled via the banner switch", asy
   await expect(page.locator("canvas[data-weather=major-cold]")).toBeVisible();
 
   await page.getByRole("button", { name: /^Banner theme: Major Cold/ }).click();
+  await expect(page.locator("canvas[data-weather=start-of-spring]")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Banner theme: Start of Spring/ }).click();
+  await expect(page.locator("canvas[data-weather=new-years-eve]")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Banner theme: New Year's Eve/ }).click();
+  await expect(page.locator("canvas[data-weather=rain-water]")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Banner theme: Rain Water/ }).click();
+  await expect(page.locator("canvas[data-weather=lantern]")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Banner theme: Lantern Festival/ }).click();
+  await expect(page.locator("canvas[data-weather=awakening-of-insects]")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Banner theme: Awakening of Insects/ }).click();
+  await expect(page.locator("canvas[data-weather=qingming]")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Banner theme: Qingming/ }).click();
+  await expect(page.locator("canvas[data-weather=christmas]")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Banner theme: Christmas/ }).click();
   await expect(page.locator("canvas[data-weather=clear]")).toBeVisible();
 });
 
@@ -146,4 +167,97 @@ test("Major Cold keyboard controls sweep winter frost and pluck candied hawthorn
   await expect(canvas).toHaveAttribute("data-hawthorns", "1");
   await hawthorn.press("Space");
   await expect(canvas).toHaveAttribute("data-hawthorns", "3");
+});
+
+test("Start of Spring keyboard controls loft the swallow kite and pat the clay spring ox", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?festival=start-of-spring");
+  const canvas = page.locator("canvas[data-weather=start-of-spring]");
+  await expect(canvas).toHaveAttribute("data-state", "still");
+  await expect(canvas).toHaveAttribute("data-kite-lofted", "false");
+
+  const kite = page.getByRole("button", { name: "Loft swallow kite" });
+  await kite.focus();
+  await kite.press("Enter");
+  await expect(canvas).toHaveAttribute("data-kite-lofted", "true");
+  await expect(kite).toHaveAttribute("aria-pressed", "true");
+
+  const ox = page.getByRole("button", { name: "Pat clay spring ox" });
+  await ox.focus();
+  await ox.press("Space");
+  await expect(canvas).toHaveAttribute("data-ox-sprouted", "true");
+});
+
+test("Rain Water keyboard controls twirl the oiled-paper umbrella and call returning geese", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?festival=rain-water");
+  const canvas = page.locator("canvas[data-weather=rain-water]");
+  await expect(canvas).toHaveAttribute("data-state", "still");
+
+  const umbrella = page.getByRole("button", { name: "Twirl oiled-paper umbrella" });
+  await umbrella.focus();
+  await umbrella.press("Enter");
+  await expect(canvas).toHaveAttribute("data-shoots-sprouted", "true");
+  await expect(canvas).toHaveAttribute("data-umbrella-twirl", "true");
+
+  const geese = page.getByRole("button", { name: "Call returning geese" });
+  await geese.focus();
+  await geese.press("Space");
+  await expect(canvas).toHaveAttribute("data-wild-geese", "true");
+});
+
+test("Lantern Festival keyboard controls pull the rabbit lantern and glide a koi lantern", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?festival=lantern");
+  const canvas = page.locator("canvas[data-weather=lantern]");
+  await expect(canvas).toHaveAttribute("data-state", "still");
+  await expect(canvas).toHaveAttribute("data-rabbit-pulled", "false");
+
+  const rabbit = page.getByRole("button", { name: "Pull rabbit lantern" });
+  await rabbit.focus();
+  await rabbit.press("Enter");
+  await expect(canvas).toHaveAttribute("data-rabbit-pulled", "true");
+  await expect(rabbit).toHaveAttribute("aria-pressed", "true");
+
+  const koi = page.getByRole("button", { name: "Glide koi lantern" });
+  await koi.focus();
+  await koi.press("Space");
+  await expect(canvas).toHaveAttribute("data-koi-lantern", "true");
+});
+
+test("Awakening of Insects keyboard controls chirp the golden oriole and trigger spring thunder", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?festival=awakening-of-insects");
+  const canvas = page.locator("canvas[data-weather=awakening-of-insects]");
+  await expect(canvas).toHaveAttribute("data-state", "still");
+  await expect(canvas).toHaveAttribute("data-bugs-awake", "false");
+
+  const oriole = page.getByRole("button", { name: "Chirp golden oriole" });
+  await oriole.focus();
+  await oriole.press("Enter");
+  await expect(canvas).toHaveAttribute("data-bugs-awake", "true");
+
+  const thunder = page.getByRole("button", { name: "Trigger spring thunder" });
+  await thunder.focus();
+  await thunder.press("Space");
+  await expect(canvas).toHaveAttribute("data-spring-bolt", "true");
+});
+
+test("Qingming keyboard controls warm the paper lantern and call spring swallows", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?festival=qingming");
+  const canvas = page.locator("canvas[data-weather=qingming]");
+  await expect(canvas).toHaveAttribute("data-state", "still");
+  await expect(canvas).toHaveAttribute("data-lantern-warm", "false");
+
+  const lantern = page.getByRole("button", { name: "Warm paper lantern" });
+  await lantern.focus();
+  await lantern.press("Enter");
+  await expect(canvas).toHaveAttribute("data-lantern-warm", "true");
+  await expect(lantern).toHaveAttribute("aria-pressed", "true");
+
+  const swallows = page.getByRole("button", { name: "Call spring swallows" });
+  await swallows.focus();
+  await swallows.press("Space");
+  await expect(canvas).toHaveAttribute("data-spring-swallows", "true");
 });
