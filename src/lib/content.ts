@@ -142,8 +142,11 @@ export const SnapshotItem = z.object({
   art: art("Snapshot art"),
 });
 
-/** The garden theme the top banner shows. */
-export const Banner = z.object({ scene: z.enum(SCENES, "Unknown banner theme. Choose one from the list") });
+/** The garden theme and Meiqiu right-rail slide setting for the home page. */
+export const Banner = z.object({
+  scene: z.enum(SCENES, "Unknown banner theme. Choose one from the list"),
+  railSlide: z.boolean().default(true),
+});
 
 export const SectionInput = z.discriminatedUnion(
   "section",
@@ -181,7 +184,7 @@ export const defaultContent: SiteContent = {
   skills,
   now: nowText,
   snapshots,
-  banner: { scene: "clear" },
+  banner: { scene: "clear", railSlide: true },
 };
 
 export async function getContent(d1: D1Database): Promise<SiteContent> {

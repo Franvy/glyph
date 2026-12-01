@@ -2,6 +2,8 @@
 // Plain DOM (appendChild: the Workers types shadow Element.append), one requestAnimationFrame loop that runs only while the footer is on screen.
 // Art and ball physics: src/lib/meiqiu.ts.
 import { BALL_R, POSES, PX, ballResting, spriteSvg, stepBall, type Ball, type Pose, type PoseName } from "@/lib/meiqiu";
+import { outfitSvg } from "@/lib/meiqiu-outfit";
+import { getCatLook, getCatZone, getLastHandoff, registerCatPosition, setCatZone, subscribeCatLook, subscribeCatZone, type CatHandoff } from "./meiqiu-bus";
 
 export type MeiqiuParts = {
   area: HTMLElement; // where the pointer counts: the whole footer column
@@ -131,7 +133,9 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
   catEl.setAttribute("aria-label", touch ? "Meiqiu. Tap to make it jump" : "Meiqiu. Press Enter to pet it, the arrow keys to walk it, F to drop a fish");
   const catBody = make("span", "mq-body");
   const catSpr = make("span", "mq-spr");
+  const catOutfit = make("span", "mq-outfit");
   catBody.appendChild(catSpr);
+  catBody.appendChild(catOutfit);
   catEl.appendChild(catBody);
   const cat = { x: 60, y: 0, w: 60, h: 27, face: "left" as "left" | "right", pose: "sleep" as PoseName, drawn: "sleep" as PoseName };
   // Moving poses are drawn in profile. Between a front pose and a profile one the cat first
@@ -156,6 +160,15 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     const native = POSES[drawn].face;
     const flip = native === "front" ? face === "left" : native !== face;
     catBody.style.scale = flip ? "-1 1" : "";
+    syncOutfit();
+  };
+  const syncOutfit = () => {
+    const { scene, theme } = getCatLook();
+    const key = `${scene}:${theme}:${cat.drawn}`;
+    if (catOutfit.dataset.outfitKey === key) return;
+    catOutfit.dataset.outfitKey = key;
+    catOutfit.dataset.outfitScene = scene;
+    catOutfit.innerHTML = outfitSvg(scene, theme, cat.drawn);
   };
   const top = (dy = 6) => cat.y + cat.h + dy;
   const onCat = (p: Point, pad = 6) =>
@@ -213,7 +226,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
   let fleeTo = 0; // chosen once: picked again each frame, it flips at the middle and the cat turns on the spot
   let clicks: number[] = [];
   let fishTimes: number[] = [];
-  let jump: { x0: number; x1: number; peak: number; dur: number; t: number; after: Mode; reach: boolean } | null = null;
+  let jump: { x0: number; y0: number; x1: number; peak: number; dur: number; t: number; after: Mode; reach: boolean } | null = null;
 
   const set = (m: Mode) => {
     if (mode !== m) {
@@ -231,7 +244,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     set(mode === "lie" ? "idle" : "wake");
   }
   function leap(toX: number, peak: number, dur: number, name: PoseName, after: Mode, reach = false) {
-    jump = { x0: cat.x, x1: toX, peak, dur, t: 0, after, reach };
+    jump = { x0: cat.x, y0: cat.y, x1: toX, peak, dur, t: 0, after, reach };
     pose(name, toX === cat.x ? cat.face : toX > cat.x ? "right" : "left");
     set("jump");
   }
@@ -287,7 +300,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     P.speed = P.speed * 0.6 + (Math.abs(p.x - P.x) / dt) * 0.4;
     if (P.speed > 1300) P.fastAt = now;
     // petting: count left-right turns of the pointer while it is on the cat
-    if (onCat(p) && (e.pointerType === "mouse" || downOnCat)) {
+    if (present && onCat(p) && (e.pointerType === "mouse" || downOnCat)) {
       const dir = Math.sign(p.x - P.x);
       if (dir && P.overDir && dir !== P.overDir && Math.abs(p.x - P.overX) > 6) {
         strokes++;
@@ -311,7 +324,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     Object.assign(P, { x: p.x, y: p.y, lastMove: now });
     // touch: one tap walks the cat over, a double tap drops a fish
     if (now - tapAt < 0.35 && Math.abs(p.x - tapX) < 30) dropFish(p.x);
-    else {
+    else if (present) {
       P.in = true;
       P.target = p.x;
       wake();
@@ -383,6 +396,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     const { samples, moved, pointerId } = drag;
     drag = null;
     releaseCapture(pointerId);
+    if (!present) setCatZone("footer");
     if (moved < 6) {
       if (asleep()) say("!", cat.x, top(), { loud: true });
       userThrow(rand(-160, 160), 520); // a tap: toss it up a little
@@ -419,7 +433,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     if (drag.moved < 6) return;
     if (!held) {
       held = true;
-      if (asleep()) {
+      if (present && asleep()) {
         say("!", cat.x, top(), { loud: true });
         set("eye");
       }
@@ -433,7 +447,10 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
   on<PointerEvent>(ballEl, "lostpointercapture", (e) => dropDrag(e.pointerId));
   on(window, "blur", () => dropDrag());
   on<MouseEvent>(ballEl, "click", (e) => {
-    if (e.detail === 0) userThrow(Math.sign(cat.x - ball.x || 1) * rand(250, 420), rand(650, 800));
+    if (e.detail === 0) {
+      if (!present) setCatZone("footer");
+      userThrow(Math.sign(cat.x - ball.x || 1) * rand(250, 420), rand(650, 800));
+    }
   });
 
   // ---------- behaviour ----------
@@ -492,7 +509,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     if ((hit.ground ?? 0) > 500) dust(ball.x);
     // the ball lands on the cat's head
     const head = cat.y + cat.h;
-    if (ball.vy < -100 && Math.abs(ball.x - cat.x) < cat.w / 2 - 4 && ball.y < head && ball.y > head - 10 && !["swat", "jump", "carry"].includes(mode)) {
+    if (present && ball.vy < -100 && Math.abs(ball.x - cat.x) < cat.w / 2 - 4 && ball.y < head && ball.y > head - 10 && !["swat", "jump", "carry"].includes(mode)) {
       ball.y = head;
       ball.vy = 380;
       ball.vx += (ball.x > cat.x ? 1 : -1) * 120;
@@ -504,8 +521,45 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     if (restAt && now - restAt > 1.2 && combo) setCombo(0);
   }
 
+  let present = getCatZone() === "footer";
+  const applyPresence = (nextPresent: boolean, handoff?: CatHandoff) => {
+    const wasPresent = present;
+    present = nextPresent;
+    catEl.hidden = !present;
+    stage.dataset.catPresent = String(present);
+    if (!present) {
+      if (carried) {
+        carried = false;
+        if (mode === "carry") set("idle");
+      }
+      verb("away");
+      return;
+    }
+    if (!wasPresent && !reduce && handoff && handoff.from === "roam" && W > 0) {
+      if (now === 0) now = performance.now() / 1000;
+      const r = stage.getBoundingClientRect();
+      const entryX = clamp(handoff.pageX - (r.left + window.scrollX), 24, W - 24);
+      cat.x = entryX;
+      cat.y = Math.max(36, H - 30);
+      const landX = clamp(ball.x + (entryX < ball.x ? -36 : 36), 24, W - 24);
+      leap(landX, 24, 0.36, "pounce", "pat");
+      if (ballResting(ball)) {
+        energy = 0.65;
+        lastThrow = now;
+        throwBall((entryX < ball.x ? 1 : -1) * rand(140, 230), rand(180, 260));
+      }
+      poke();
+      renderCat();
+    }
+  };
+
   function step(dt: number) {
     physics(dt);
+    if (!present) {
+      renderBall();
+      if (fish) fish.el.style.translate = `${snap(fish.x - 13)}px ${-snap(fish.y)}px`;
+      return;
+    }
     swatCd -= dt;
     const g = goal();
     const pointerOnCat = P.in && onCat(P) && now - P.lastMove < 0.5;
@@ -826,7 +880,7 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
         jump.t += dt;
         const k = reduce ? 1 : clamp(jump.t / jump.dur, 0, 1);
         cat.x = jump.x0 + (jump.x1 - jump.x0) * k;
-        cat.y = 4 * jump.peak * k * (1 - k);
+        cat.y = jump.y0 * (1 - k) + 4 * jump.peak * k * (1 - k);
         if (jump.reach && !carried) {
           const mouth = cat.x + (cat.face === "right" ? 10 : -10);
           if (Math.abs(ball.x - mouth) < 22 && Math.abs(ball.y - (cat.y + cat.h - 8)) < 22) {
@@ -902,6 +956,22 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
       raf = requestAnimationFrame(tick);
     }
   };
+  const unregPos = registerCatPosition("footer", () => {
+    const r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return {
+      pageX: r.left + window.scrollX + cat.x,
+      pageY: r.bottom + window.scrollY - cat.y,
+      dir: cat.face === "right" ? 1 : -1,
+    };
+  });
+  const unsubZone = subscribeCatZone((zone, handoff) => {
+    applyPresence(zone === "footer", handoff);
+  });
+  const unsubLook = subscribeCatLook(() => {
+    syncOutfit();
+  });
+
   const seen = new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
     syncLoop();
@@ -909,10 +979,21 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
   seen.observe(stage);
   on(document, "visibilitychange", syncLoop);
   pose("sleep");
+  const initialZone = getCatZone();
+  const recent = getLastHandoff();
+  if (initialZone === "footer" && !reduce && recent && recent.to === "footer" && recent.from === "roam" && performance.now() - recent.at < 2000) {
+    present = false; // allow arrival leap into yarn play on first hydration
+    applyPresence(true, recent);
+  } else {
+    applyPresence(initialZone === "footer");
+  }
   renderCat();
   renderBall();
 
   return () => {
+    unregPos();
+    unsubZone();
+    unsubLook();
     ac.abort();
     cancelAnimationFrame(raf);
     seen.disconnect();
@@ -922,5 +1003,6 @@ export function mountMeiqiu(parts: MeiqiuParts): () => void {
     stage.querySelector("[data-ssr]")?.removeAttribute("hidden");
     delete stage.dataset.doing;
     delete stage.dataset.fish;
+    delete stage.dataset.catPresent;
   };
 }

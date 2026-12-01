@@ -174,6 +174,7 @@ import {
   YUANXIAO_TOKEN,
 } from "@/lib/garden/spring-festivals";
 import { burstSound, dropSound, lampSound, petSound, popSound, skySound, yarnSound } from "@/components/garden-sound";
+import { getCatZone, registerCatPosition, setCatLook, subscribeCatZone } from "@/components/meiqiu-bus";
 import { type Cat, newCat, poseOf, rainWalk, step } from "@/lib/garden/meiqiu";
 import { tonightsPhase } from "@/lib/garden/moon";
 import { type Key, PALETTES } from "@/lib/garden/palette";
@@ -401,7 +402,7 @@ function isCustomTokenScene(scene: SceneName) {
   );
 }
 
-function hits(g: Garden, night = false) {
+function hits(g: Garden, night = false, catPresent = true) {
   const p = g.pointer;
   const { l, cat } = g;
   if (!p) {
@@ -455,7 +456,7 @@ function hits(g: Garden, night = false) {
     return p.x >= x - px && p.x <= x + w + px && p.y >= y - py && p.y <= y + h + py;
   };
   const inBox = (b: { x: number; y: number; w: number; h: number }) => inside(b.x, b.y, b.w, b.h);
-  const onCat = g.scene !== "storm" && inside(cat.x, l.ground - 14, 16, 14);
+  const onCat = catPresent && g.scene !== "storm" && inside(cat.x, l.ground - 14, 16, 14);
   const onPumpkin = g.scene === "halloween" && !onCat && pumpkinBoxes(l).some(inBox);
   const onBough = g.scene === "minor-snow" && !onCat && inBox(persimmonBoughBox(l));
   const onBrazier = g.scene === "minor-snow" && !onCat && !onBough && inBox(brazierBox(l));
@@ -600,7 +601,7 @@ function paintBackground(l: Layout, theme: Theme, scene: SceneName, flash = fals
   return canvas;
 }
 
-function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose, lit: boolean, still: boolean) {
+function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose, lit: boolean, still: boolean, catPresent = true) {
   const { l, cat, time, scene } = g;
   const palette = PALETTES[theme];
   const night = nightOf(theme);
@@ -892,8 +893,8 @@ function draw(ctx: CanvasRenderingContext2D, g: Garden, theme: Theme, pose: Pose
 
   const lift = cat.mode === "sleep" ? 2 : 0;
   const oy = G - FEET[pose] - lift;
-  if (g.activity) drawActivity(ctx, g.activity, cat, l);
-  else if (scene !== "storm") {
+  if (catPresent && g.activity) drawActivity(ctx, g.activity, cat, l);
+  else if (catPresent && scene !== "storm") {
     if (cat.mode === "sleep") {
       const cx = Math.round(cat.x);
       ctx.fillStyle = palette.pink;
@@ -1087,6 +1088,7 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
   const gardenRef = useRef<Garden | null>(null);
 
   useEffect(() => {
+    setCatLook({ scene, theme });
     const wrap = wrapRef.current!;
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -1255,14 +1257,15 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
 
     const render = (cachedHit?: ReturnType<typeof hits>) => {
       if (!g) return;
-      const hit = cachedHit ?? hits(g, night);
+      const catPresent = getCatZone() === "garden";
+      const hit = cachedHit ?? hits(g, night, catPresent);
       let cat = g.cat;
       if (still) cat = { ...cat, mode: hit.cat ? "happy" : cat.mode };
       if (g.time < g.petUntil) cat = { ...cat, mode: "happy" };
       let pose = poseOf(cat, g.time);
       if (scene === "snow" && (pose === "idle" || pose === "blink")) pose = "happy"; // 煤球 loves snow
       if (scene === "halloween" && g.time < g.blinkUntil) pose = "blink";
-      draw(ctx, { ...g, cat }, theme, pose, hit.house || g.houseWarm, still);
+      draw(ctx, { ...g, cat }, theme, pose, hit.house || g.houseWarm, still, catPresent);
       if (g.fade) {
         const stepNo = Math.floor(g.fade.age / FADE_STEP) + 1;
         if (stepNo >= FADE_STEPS) g.fade = null;
@@ -1321,7 +1324,8 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         setData("activity", null);
         setData("activityFrame", null);
       }
-      setData("catMode", scene === "storm" ? "hidden" : cat.mode);
+      setData("catPresent", String(catPresent));
+      setData("catMode", !catPresent || scene === "storm" ? "hidden" : cat.mode);
     };
 
     /** False when two bursts are already up. */
@@ -1367,7 +1371,8 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       if (!g) return;
       g.time += dt;
       if (g.fade) g.fade.age += dt;
-      const hit = hits(g, night);
+      const catPresent = getCatZone() === "garden";
+      const hit = hits(g, night, catPresent);
       const { l } = g;
       const w = l.w;
       const pan = (x: number) => panAt(x, w);
@@ -1412,7 +1417,7 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
       }
       g.pounce = null;
 
-      if (scene === "snow" && (g.cat.mode === "walk" || g.cat.mode === "chase")) {
+      if (catPresent && scene === "snow" && (g.cat.mode === "walk" || g.cat.mode === "chase")) {
         const x = Math.round(g.cat.x) + (g.cat.dir === 1 ? 3 : 10);
         if (Math.abs(x - g.lastPrint) >= 4) {
           g.prints = [...g.prints, x].slice(-MAX_PRINTS);
@@ -1420,7 +1425,7 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
         }
       }
       if (scene === "major-snow") {
-        if (g.cat.mode === "walk" || g.cat.mode === "chase") {
+        if (catPresent && (g.cat.mode === "walk" || g.cat.mode === "chase")) {
           const x = Math.round(g.cat.x) + (g.cat.dir === 1 ? 3 : 10);
           if (Math.abs(x - g.lastPrint) >= 5) {
             g.snowPrints = [...g.snowPrints, { x, row: g.snowPrintParity, born: g.time }].slice(-MAX_SNOW_PRINTS);
@@ -2034,7 +2039,7 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
     const onMove = (e: PointerEvent) => {
       if (!g) return;
       g.pointer = toGrid(e);
-      const hit = hits(g, night);
+      const hit = hits(g, night, getCatZone() === "garden");
       const interactive =
         hit.cat ||
         hit.pumpkin ||
@@ -2096,7 +2101,7 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
     const onDown = (e: PointerEvent) => {
       if (!g || (e.target as HTMLElement).closest("button")) return;
       g.pointer = toGrid(e);
-      const hit = hits(g, night);
+      const hit = hits(g, night, getCatZone() === "garden");
       const { l } = g;
       if (scene === "halloween") {
         if (hit.cat) { pet(); g.overCat = true; render(); return; }
@@ -2227,7 +2232,7 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
     const onAction = (e: Event) => {
       if (!g) return;
       const action = (e.currentTarget as HTMLElement).dataset.gardenAction;
-      if (action === "pet") pet();
+      if (action === "pet" && getCatZone() === "garden") pet();
       if (action === "house") warmHouse();
       if (action === "yarn") rollYarn();
       if (action === "crackers") lightCrackers();
@@ -2271,7 +2276,33 @@ export function GardenBanner({ theme, still, scene = "clear", windy = false }: {
     wrap.addEventListener("pointermove", onMove);
     wrap.addEventListener("pointerleave", onLeave);
     wrap.addEventListener("pointerdown", onDown);
+    const unregPos = registerCatPosition("garden", () => {
+      if (!g) return null;
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      const sx = r.width / (g.l.w * CELL);
+      const sy = r.height / (g.l.h * CELL);
+      return {
+        pageX: r.left + window.scrollX + (g.cat.x + 8) * CELL * sx,
+        pageY: r.top + window.scrollY + g.l.ground * CELL * sy,
+        dir: g.cat.dir,
+      };
+    });
+    const unsubZone = subscribeCatZone((zone, handoff) => {
+      if (zone === "garden" && g && handoff) {
+        const r = canvas.getBoundingClientRect();
+        if (r.width > 0) {
+          const sx = (g.l.w * CELL) / r.width;
+          const cellX = ((handoff.pageX - (r.left + window.scrollX)) * sx) / CELL - 8;
+          const x = Math.max(g.l.spots.minX, Math.min(g.l.spots.maxX, cellX));
+          g.cat = { ...g.cat, x, dir: handoff.dir, mode: "sit", timer: 1.4 };
+        }
+      }
+      render();
+    });
     const cleanup = () => {
+      unregPos();
+      unsubZone();
       resize.disconnect();
       controls.forEach((button) => button.removeEventListener("click", onAction));
       wrap.removeEventListener("pointermove", onMove);

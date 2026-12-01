@@ -187,3 +187,37 @@ export function popSound(pan: number) {
   hiss(c, { at, pan, filter: "lowpass", freq: 450, peak: 0.16 * level, attack: 0.002, decay: 0.08 });
   tone(c, { at, pan, from: 190, to: 60, peak: 0.1 * level, attack: 0.002, decay: 0.05 });
 }
+
+/** Claws sliding along the vertical dashed rail: a brief, soft descending brush. */
+export function slideSound(pan: number) {
+  const c = audio();
+  if (!c) return;
+  const at = c.currentTime;
+  hiss(c, { at, pan, filter: "bandpass", freq: 1800, to: 900, q: 1.8, peak: 0.028, attack: 0.008, decay: 0.11 });
+}
+
+/** A tiny comic boop when Meiqiu bonks after a hard skid. */
+export function bonkSound(pan: number) {
+  const c = audio();
+  if (!c) return;
+  const at = c.currentTime;
+  tone(c, { at, pan, type: "triangle", from: 260, to: 115, glide: 0.07, peak: 0.06, attack: 0.003, decay: 0.09 });
+}
+
+/** A delicate 8-bit pluck when Meiqiu ripples or swats a contribution cell. */
+export function cellPopSound(pan: number, level: number) {
+  const c = audio();
+  if (!c) return;
+  const at = c.currentTime;
+  const notes = [523.25, 587.33, 659.25, 783.99, 880];
+  const f = notes[Math.max(0, Math.min(notes.length - 1, level))];
+  tone(c, { at, pan, type: "triangle", from: f, to: f * 1.04, glide: 0.05, peak: 0.032, attack: 0.003, decay: 0.08 });
+}
+
+/** A soft mechanical tap when Meiqiu bumps a skill chip or scrambles a heading. */
+export function chipBumpSound(pan: number) {
+  const c = audio();
+  if (!c) return;
+  const at = c.currentTime;
+  tone(c, { at, pan, type: "square", from: rand(310, 420), to: 180, glide: 0.035, peak: 0.018, attack: 0.002, decay: 0.04 });
+}

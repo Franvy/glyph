@@ -53,3 +53,17 @@ test("the yarn ball does not stick to the pointer when mouse buttons are release
   expect(after).not.toBeNull();
   expect(Math.abs(after!.x - targetX)).toBeGreaterThan(40);
 });
+
+test("only one Meiqiu appears at a time between the top garden banner and the footer", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const banner = page.locator('canvas[data-scene="garden"]');
+  await expect(banner).toHaveAttribute("data-cat-present", "true");
+
+  const stage = page.getByTestId("meiqiu-stage");
+  await stage.scrollIntoViewIfNeeded();
+
+  await expect(stage).toHaveAttribute("data-cat-present", "true");
+  await expect(banner).toHaveAttribute("data-cat-present", "false");
+});

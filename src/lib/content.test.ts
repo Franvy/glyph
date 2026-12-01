@@ -65,9 +65,9 @@ describe("site content", () => {
   });
 
   it("keeps the banner on the clear garden until a theme is picked", async () => {
-    expect((await getContent(db)).banner).toEqual({ scene: "clear" });
-    await saveSection(db, { section: "banner", data: { scene: "snow" } });
-    expect((await getContent(db)).banner).toEqual({ scene: "snow" });
+    expect((await getContent(db)).banner).toEqual({ scene: "clear", railSlide: true });
+    await saveSection(db, { section: "banner", data: { scene: "snow", railSlide: true } });
+    expect((await getContent(db)).banner).toEqual({ scene: "snow", railSlide: true });
   });
 
   it("uses the default when a stored section no longer matches its schema", async () => {
@@ -277,5 +277,15 @@ describe("skill icons", () => {
     for (const name of ["Next.js", "React", "TypeScript", "Cloudflare", "Paper"]) {
       expect(defaultContent.skills.find((s) => s.name === name)?.svg, name).toMatch(/^<svg viewBox=/);
     }
+  });
+});
+
+describe("banner settings", () => {
+  it("defaults railSlide to true for older saved banner rows and persists false", () => {
+    const legacy = SectionInput.parse({ section: "banner", data: { scene: "christmas" } });
+    expect(legacy.data).toEqual({ scene: "christmas", railSlide: true });
+
+    const disabled = SectionInput.parse({ section: "banner", data: { scene: "clear", railSlide: false } });
+    expect(disabled.data).toEqual({ scene: "clear", railSlide: false });
   });
 });

@@ -171,6 +171,140 @@ const LIE_B = rows(LIE_A, { 8: ".############..#", 9: ".##############." });
 const BELLY_A = rows([...SIT].reverse(), { 4: ".#pp######pp#.#.", 5: ".#ee######ee#.#.", 6: BODY });
 const BELLY_B = rows(BELLY_A, { 0: ".#.#.....#.#...." });
 
+// Koala front-facing pole-hug poses for sliding/climbing the right vertical dashed rail.
+// Drawn on an 18-wide grid centered on the rail (x = 8..9 passes straight between the paws).
+const POLE_HOLD_A = [
+  "..................".slice(0, 18),
+  "...#..........#...",
+  "...###......###...",
+  "...############...",
+  "...##e######e##...",
+  "...##e######e##...",
+  "...#pp######pp#...",
+  "...#####..#####...",
+  "..######..######..",
+  "...#####..#####...",
+  "...############...",
+  "...#####..#####...",
+  "....####..####....",
+  ".........##.......",
+  "..........##......",
+  "...........#......",
+];
+const POLE_HOLD_B = rows(POLE_HOLD_A, {
+  4: "...############...",
+  14: "........##........",
+  15: ".......#..........",
+});
+// Sliding down: paws clamped around the center rail, tail streaming up in the breeze
+const POLE_SLIDE_A = [
+  "..............#...",
+  ".............##...",
+  "...##.......###...",
+  "...############...",
+  "...##e######e##...",
+  "...##e######e##...",
+  "...#pp######pp#...",
+  "...#####..#####...",
+  "..######..######..",
+  "...############...",
+  "...#####..#####...",
+  "....####..####....",
+  ".....###..###.....",
+];
+const POLE_SLIDE_B = rows(POLE_SLIDE_A, {
+  0: ".............#....",
+  1: "............##....",
+  2: "...##......###....",
+  10: "....####..####....",
+  11: "...#####..#####...",
+});
+// Fast wheee slide: joyful squinting ^^ eyes, ears swept back, tail flying straight up
+const POLE_FAST_A = [
+  ".............#....",
+  "............##....",
+  "...........##.....",
+  "...##.....###.....",
+  "...############...",
+  "...##e#e##e#e##...",
+  "...#pp######pp#...",
+  "..######..######..",
+  "...#####..#####...",
+  "...#####..#####...",
+  "....####..####....",
+  ".....###..###.....",
+];
+const POLE_FAST_B = rows(POLE_FAST_A, {
+  0: "............#.....",
+  1: "...........##.....",
+  2: "..........##......",
+  3: "...##....###......",
+});
+// Climbing up: alternating left-paw-high and right-paw-high hand-over-hand climb
+const POLE_CLIMB_A = [
+  "......###.........",
+  "...#..###.....#...",
+  "...###.##...###...",
+  "...############...",
+  "...##e######e##...",
+  "...##e######e##...",
+  "...#pp######pp#...",
+  "...#####..######..",
+  "...#####..######..",
+  "...############...",
+  "....####..#####...",
+  "....####...###....",
+  "..........##......",
+  "...........#......",
+];
+const POLE_CLIMB_B = [
+  ".........###......",
+  "...#.....###..#...",
+  "...###...##.###...",
+  "...############...",
+  "...##e######e##...",
+  "...##e######e##...",
+  "...#pp######pp#...",
+  "..######..#####...",
+  "..######..#####...",
+  "...############...",
+  "...#####..####....",
+  "....###...####....",
+  "......##..........",
+  ".....#............",
+];
+// Braking: squashed puffball clamping tightly onto the rail with wide alert eyes
+const POLE_BRAKE = [
+  "..#............#..",
+  "..###........###..",
+  "..##############..",
+  "..###e######e###..",
+  "..###e######e###..",
+  "..##pp######pp##..",
+  "..######..######..",
+  "..######..######..",
+  "...#####..#####...",
+  "....####..####....",
+];
+// Sleepy koala puffball dozing off while hugging the dashed rail
+const POLE_NAP_A = [
+  "....##......##....",
+  "...############...",
+  "...############...",
+  "...#ee######ee#...",
+  "...#pp######pp#...",
+  "...#####..#####...",
+  "...#####..#####...",
+  "....####..####....",
+  ".....###..###.....",
+  ".........##.......",
+  "..........#.......",
+];
+const POLE_NAP_B = rows(POLE_NAP_A, {
+  9: ".......##.........",
+  10: "......#...........",
+});
+
 const FISH = ["..ffff..f", ".fffffff.", "fefffffff", ".fffffff.", "..ffff..f"];
 const BONES = [".........", "..k.k...k", "kkkkkkkk.", "..k.k...k", "........."];
 const HEART = [".h.h.", "hhhhh", ".hhh.", "..h.."];
@@ -209,6 +343,12 @@ export const POSES = {
   lick: { frames: [LICK, CLOSED], face: "left", dur: 0.3 },
   angry: { frames: [ANGRY], face: "left" },
   shock: { frames: [ALERT], face: "left" },
+  poleHold: { frames: [POLE_HOLD_A, POLE_HOLD_A, POLE_HOLD_A, POLE_HOLD_B], face: "left", dur: 2.8 },
+  poleSlide: { frames: [POLE_SLIDE_A, POLE_SLIDE_B], face: "left", dur: 0.24 },
+  poleFast: { frames: [POLE_FAST_A, POLE_FAST_B], face: "left", dur: 0.16 },
+  poleClimb: { frames: [POLE_CLIMB_A, POLE_CLIMB_B], face: "left", dur: 0.3 },
+  poleBrake: { frames: [POLE_BRAKE], face: "left" },
+  poleNap: { frames: [POLE_NAP_A, POLE_NAP_A, POLE_NAP_B, POLE_NAP_B], face: "left", dur: 2.6 },
   fish: { frames: [FISH], face: "left" },
   bones: { frames: [BONES], face: "left" },
   heart: { frames: [HEART], face: "front" },

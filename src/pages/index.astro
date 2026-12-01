@@ -8,6 +8,7 @@ import { HostClock } from "@/components/clock";
 import Contributions from "@/components/contributions.astro";
 import Mark from "@/components/mark.astro";
 import { Meiqiu } from "@/components/meiqiu";
+import { MeiqiuRoamer } from "@/components/meiqiu-roam";
 import { ProjectCard } from "@/components/project-card";
 import ProjectFigure from "@/components/project-figure.astro";
 import SectionHead from "@/components/section-head.astro";
@@ -194,6 +195,8 @@ const duolingoHref = site.duolingo ? duolingoLink(site.duolingo) : null;
       <Meiqiu client:visible year={new Date().getFullYear()} owner={site.name} repo={site.repo} />
     </div>
   </footer>
+
+  <MeiqiuRoamer client:load railSlide={content.banner.railSlide} />
 </Base>
 
 <script>

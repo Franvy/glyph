@@ -308,7 +308,7 @@ export function AdminEditor({ initial }: { initial: SiteContent }) {
                 className={`press flex items-center justify-between gap-2 border px-2.5 py-1.5 text-left text-[13px] leading-5 ${
                   on ? "border-accent bg-card-hi text-ink" : "border-edge bg-card text-body hover:text-ink"
                 }`}
-                onClick={() => set("banner", { scene })}
+                onClick={() => set("banner", { ...content.banner, scene })}
               >
                 <span className="truncate">{SCENE_LABELS[scene]}</span>
                 <span aria-hidden className={`shrink-0 ${on ? "text-accent" : "text-mute"}`}>
@@ -318,6 +318,24 @@ export function AdminEditor({ initial }: { initial: SiteContent }) {
             );
           })}
         </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={content.banner.railSlide}
+          data-testid="toggle-rail-slide"
+          className={`press flex items-center justify-between gap-3 border px-3 py-2 text-left text-[13px] leading-5 ${
+            content.banner.railSlide ? "border-accent bg-card-hi text-ink" : "border-edge bg-card text-body hover:text-ink"
+          }`}
+          onClick={() => set("banner", { ...content.banner, railSlide: !content.banner.railSlide })}
+        >
+          <span className="flex flex-col gap-0.5">
+            <span>Right-rail pole slide</span>
+            <span className="text-[11px] text-dim">Let Meiqiu slide along the right dashed rail while scrolling on desktop.</span>
+          </span>
+          <span aria-hidden className={`shrink-0 ${content.banner.railSlide ? "text-accent" : "text-mute"}`}>
+            {content.banner.railSlide ? "[on]" : "[off]"}
+          </span>
+        </button>
       </div>
     ),
 

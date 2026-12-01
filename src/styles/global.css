@@ -673,7 +673,19 @@ body {
   touch-action: none;
 }
 .mq-body {
+  position: relative;
   display: block;
+}
+.mq-outfit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.mq-outfit svg {
+  display: block;
+  overflow: visible;
 }
 .mq-shake .mq-body {
   animation: mq-shake 0.12s steps(2) infinite;
@@ -761,13 +773,67 @@ body {
   }
 }
 
+/* ---------- right-rail Meiqiu bamboo-slide overlay ---------- */
+
+.mq-roam {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+}
+.mq-roam-cat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: translate;
+  transition: opacity 0.3s ease;
+}
+@media (width < 48rem), (pointer: coarse) {
+  .mq-roam {
+    display: none;
+  }
+}
+.mq-roam-cat[data-resting="true"] {
+  opacity: 0.78;
+}
+.mq-roam-bubble {
+  position: absolute;
+  z-index: 32;
+  font-size: 12px;
+  line-height: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: mq-rise var(--life, 1.2s) steps(8) forwards;
+}
+.mq-roam-dust {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: var(--mute);
+  pointer-events: none;
+  animation: mq-pole-dust 0.42s steps(4) forwards;
+}
+@keyframes mq-pole-dust {
+  to {
+    opacity: 0;
+    transform: translate(var(--dx, -4px), -14px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mq-spr svg,
   .mq-bubble,
   .mq-dust,
   .mq-thud,
-  .mq-shake .mq-body {
+  .mq-shake .mq-body,
+  .mq-roam-bubble,
+  .mq-roam-dust {
     animation: none !important;
+  }
+  .mq-roam {
+    display: none;
   }
   .mq-bubble {
     transform: translate(-50%, -6px);

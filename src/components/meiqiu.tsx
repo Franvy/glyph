@@ -11,8 +11,8 @@ declare global {
   }
 }
 
-// Drawn on the server so the cat is already asleep before the island wakes up.
-const SLEEPING = spriteSvg([POSES.sleep.frames[0]]);
+// Drawn on the server so only the resting yarn ball waits in the footer until Meiqiu arrives.
+const YARN_BALL = spriteSvg([POSES.ball.frames[0]]);
 const MAX_BATCH = 50; // CounterInput's limit
 const fmt = (n: number | undefined) => (n === undefined ? "--" : n.toLocaleString("en-US"));
 
@@ -91,8 +91,8 @@ export function Meiqiu({ year, owner, repo }: Props) {
         <span
           data-ssr
           className="mq-ssr"
-          style={{ left: 60 - (SLEEPING.w * PX) / 2 }}
-          dangerouslySetInnerHTML={{ __html: SLEEPING.html }}
+          style={{ right: 48 - (YARN_BALL.w * PX) / 2 }}
+          dangerouslySetInnerHTML={{ __html: YARN_BALL.html }}
         />
       </div>
       <div className="mq-foot">
